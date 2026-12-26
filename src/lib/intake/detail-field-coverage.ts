@@ -621,7 +621,7 @@ export async function buildDetailFieldCoverageSummary(input: {
   openaiResult?: OpenAIResult | null;
   resolvedTemplate?: ResolvedTemplate | null;
 }): Promise<DetailFieldCoverageSummary> {
-  const desa = input.desaId ? await getDesaByIdOrSlugWithFallback(input.desaId) : null;
+  const desa = input.desaId ? await getDesaByIdOrSlugWithFallback(input.desaId).catch(() => null) : null;
   const localSignals = detectLocalFlexibleSignals(input.extractedText);
   const detectedButNotPublishable: DetectedDetailField[] = [];
   const unknownUsefulFields: UnknownUsefulField[] = [];

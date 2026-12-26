@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site-url";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,6 +12,7 @@ import {
   toPublishedPerangkatDesaArray,
   toPublishedRiwayatArray,
 } from "@/lib/data/desa-template-public-view";
+import { mergePublishedSkorTransparansi } from "@/lib/data/desa-public-view";
 import { getPublishedTemplateData } from "@/lib/data/village-template-read";
 import PublicContributeForm from "@/components/desa/PublicContributeForm";
 import {
@@ -62,7 +64,7 @@ const SLOT_RAIL_LABEL: Record<PublicDetailSlotKey, string> = {
   suara_warga: "Suara Warga",
 };
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://pantaudesa.id";
+const BASE_URL = SITE_URL;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -70,7 +72,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!desa) return { title: "Desa Tidak Ditemukan" };
 
   const title = `${desa.nama}, ${desa.kabupaten} - Data Desa Transparan | PantauDesa`;
-  const description = `Data resmi ${desa.nama}, ${desa.kecamatan}, ${desa.kabupaten}, ${desa.provinsi}. Lihat dana desa, anggaran APBDes, jumlah penduduk, dan skor transparansi dari sumber pemerintah.`;
+  const description = `Data resmi ${desa.nama}, ${desa.kecamatan}, ${desa.kabupaten}, ${desa.provinsi}. Lihat dana desa, anggaran APBDes, jumlah penduduk, dan sumber datanya.`;
   const pageUrl = `${BASE_URL}/desa/${desa.id}`;
   const ogImage = `${BASE_URL}/desa/${desa.id}/opengraph-image`;
   const keywords = [
@@ -184,43 +186,10 @@ export default async function DesaDetailPage({ params }: Props) {
         ? Math.round((desaView.terealisasi / desaView.totalAnggaran) * 100)
         : desa.persentaseSerapan;
 
-  // Derived transparency score — computed from available published data when no
-  // official score exists. Differentiates desa with public websites / contact info
-  // from those with only regulatory data (DJPK, IDM, Dukcapil).
-  // skorTransparansi is intentionally omitted from the DB read (see desa-read.ts:799)
-  // so desa.skorTransparansi is always undefined — we always compute here.
-  desaView.skorTransparansi = (() => {
-    // ketepatan: recency of official data sources
-    const tahun = readPublishedNumber(publishedValues, "tahunData");
-    const hasIdm = readPublishedNumber(publishedValues, "idmScore") !== null;
-    const ketepatan = hasIdm
-      ? (tahun !== null && tahun >= 2024 ? 82 : 65)
-      : (publishedDanaDesa !== null ? 60 : 45);
-
-    // kelengkapan: public access to village information
-    const hasDanaDesa = publishedDanaDesa !== null;
-    const hasWebsite = !!desa.websiteUrl;
-    const hasKepalaDesa = readPublishedString(publishedValues, "kepalaDesa") !== null;
-    const hasDokumen = (desa.dokumen?.length ?? 0) > 0;
-    const kelengkapan = Math.min(100,
-      (hasDanaDesa ? 25 : 0) +
-      (hasWebsite ? 35 : 0) +
-      (hasKepalaDesa ? 25 : 0) +
-      (hasDokumen ? 15 : 0),
-    );
-
-    // konsistensi: budget and governance data coherence across sources
-    const hasSerapan = desaView.totalAnggaran > 0;
-    const konsistensi = hasDanaDesa && hasIdm
-      ? (hasSerapan ? 78 : 68)
-      : (hasDanaDesa ? 58 : 42);
-
-    // responsif: citizen communication channels available
-    const responsif = hasWebsite ? 62 : (hasKepalaDesa ? 52 : 44);
-
-    const total = Math.round((ketepatan + kelengkapan + konsistensi + responsif) / 4);
-    return { total, ketepatan, kelengkapan, konsistensi, responsif, isDerived: true };
-  })();
+  // Only a published score is shown; there is no estimate when none exists.
+  desaView.skorTransparansi = readPublishedNumber(publishedValues, "skorTransparansiTotal") !== null
+    ? mergePublishedSkorTransparansi(undefined, publishedValues)
+    : undefined;
 
   const visibleComponents = runtimeManifest.visibleComponents;
 
@@ -229,15 +198,10 @@ export default async function DesaDetailPage({ params }: Props) {
   const realLng = readPublishedNumber(publishedValues, "geoLng");
   const geoIsReal = realLat !== null && realLng !== null;
 
-  // Source note derived from what real fields were ingested for this desa
-  const derivedSourceNote = (() => {
-    const hasDemografi = publishedPenduduk !== null || readPublishedString(publishedValues, "kepalaDesa") !== null;
-    const parts: string[] = [];
-    if (hasDemografi) parts.push("Website Resmi Desa (OpenSID)");
-    if (geoIsReal) parts.push("OpenStreetMap");
-    parts.push("DJPK Kemenkeu (Dana Desa)");
-    return { label: parts.join(" · "), mock: false };
-  })();
+  // Names only the sources recorded with the published data of this desa.
+  const derivedSourceNote = realSumber.length > 0
+    ? { label: realSumber.map((source) => source.nama).join(" · "), mock: false }
+    : undefined;
 
   const visibleSlots = getOrderedVisibleSlots(visibleComponents);
   const renderPlan = buildPublicDetailRenderPlan(visibleComponents);
@@ -353,7 +317,7 @@ export default async function DesaDetailPage({ params }: Props) {
               geo={{
                 lat: realLat!,
                 lng: realLng!,
-                topografi: `${desaView.kecamatan}, Kab. Bandung`,
+                topografi: `${desaView.kecamatan}, ${desaView.kabupaten}`,
                 poi: [{ label: `${desaView.nama} (pusat desa)`, jenis: "kantor" as const, lat: realLat!, lng: realLng! }],
               }}
               namaDesa={desaView.nama}
@@ -416,7 +380,6 @@ export default async function DesaDetailPage({ params }: Props) {
       addressRegion: desaView.provinsi,
       addressCountry: "ID",
     },
-    ...(desaView.penduduk > 0 ? { numberOfEmployees: { "@type": "QuantitativeValue", value: desaView.penduduk } } : {}),
     ...(realLat !== null && realLng !== null ? { geo: { "@type": "GeoCoordinates", latitude: realLat, longitude: realLng } } : {}),
   };
 
@@ -424,7 +387,7 @@ export default async function DesaDetailPage({ params }: Props) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       {/* Breadcrumb — positioned above the chapter rail so users always know their context */}
       <nav aria-label="Breadcrumb" className="mx-auto max-w-[1080px] px-4 sm:px-6 pt-4 pb-1">

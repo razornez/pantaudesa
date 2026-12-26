@@ -1,4 +1,4 @@
-import { UserRound, Info, FileText, CheckCircle2, Clock } from "lucide-react";
+import { UserRound, FileText, CheckCircle2, Clock } from "lucide-react";
 import type { Desa } from "@/lib/types";
 import ChapterPanel, { type SourceNote } from "./ChapterPanel";
 
@@ -13,7 +13,6 @@ function subScoreColor(v: number) {
 
 export default function ChTransparansi({ desa, chapterNo, sourceNote }: { desa: Desa; chapterNo: string; sourceNote?: SourceNote }) {
   const skor = desa.skorTransparansi;
-  const isDerived = skor?.isDerived ?? false;
   const total = skor?.total ?? 0;
   const arcTo = (CIRC * (1 - Math.max(0, Math.min(100, total)) / 100)).toFixed(2);
 
@@ -23,7 +22,7 @@ export default function ChTransparansi({ desa, chapterNo, sourceNote }: { desa: 
         { label: "Dokumen publik bisa diakses warga?", value: skor.kelengkapan },
         { label: "Anggaran dipakai secara konsisten?", value: skor.konsistensi },
         { label: "Cepat merespons pertanyaan warga?", value: skor.responsif },
-      ]
+      ].filter((s) => s.value > 0) // 0 = not published
     : [];
 
   const perangkat = desa.perangkat ?? [];
@@ -40,14 +39,16 @@ export default function ChTransparansi({ desa, chapterNo, sourceNote }: { desa: 
       sourceNote={sourceNote}
       dark
       headline={
-        <>
+        skor ? <>
           Skor keterbukaan {desa.nama} adalah{" "}
           <span className="underline-sweep num">{total}/100</span>.{" "}
           {total >= 70 ? "Cukup baik." : total >= 50 ? "Cukup, belum istimewa." : "Masih terbatas."}
+        </> : <>
+          Skor keterbukaan {desa.nama} <span className="underline-sweep">belum diterbitkan</span>.
         </>
       }
     >
-      <div className="grid grid-cols-1 gap-6 reveal reveal-4 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-10">
+      {skor ? <div className="grid grid-cols-1 gap-6 reveal reveal-4 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-10">
         {/* Score ring */}
         <div className="relative mx-auto inline-flex items-center justify-center">
           <svg width="220" height="220" viewBox="0 0 280 280" className="max-w-full -rotate-90">
@@ -110,18 +111,11 @@ export default function ChTransparansi({ desa, chapterNo, sourceNote }: { desa: 
             );
           })}
         </div>
-      </div>
-
-      {/* Derived score note */}
-      {isDerived ? (
-        <div className="mt-5 reveal reveal-5 flex items-start gap-2.5 rounded-xl px-4 py-3" style={{ background: "rgba(255,255,255,.05)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.10)" }}>
-          <Info size={13} className="mt-0.5 flex-shrink-0 text-white/40" aria-hidden />
-          <p className="text-[11.5px] leading-relaxed text-white/50">
-            Estimasi PantauDesa — dihitung dari ketersediaan data resmi dan kanal keterbukaan desa ini.
-            Skor resmi dari penilaian independen akan menggantikan ini bila tersedia.
-          </p>
-        </div>
-      ) : null}
+      </div> : (
+        <p className="reveal reveal-4 text-[13px] leading-relaxed text-white/60">
+          Belum ada penilaian resmi untuk desa ini. PantauDesa tidak menampilkan angka perkiraan.
+        </p>
+      )}
 
       {/* Dokumen & Perangkat — 2-column grid */}
       {(desa.dokumen && desa.dokumen.length > 0) || perangkat.length > 0 ? (

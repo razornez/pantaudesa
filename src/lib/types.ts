@@ -137,8 +137,6 @@ export interface SkorTransparansi {
   kelengkapan: number;
   responsif: number;
   konsistensi: number;
-  /** true when score was computed by PantauDesa from available data, not officially measured */
-  isDerived?: boolean;
 }
 
 export interface PendapatanDesa {
