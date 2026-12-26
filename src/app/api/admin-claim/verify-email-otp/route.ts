@@ -11,6 +11,7 @@ import {
 } from "@/lib/admin-claim/otp";
 import { writeAuditEvent } from "@/lib/admin-claim/audit";
 import { AUDIT_EVENT } from "@/lib/admin-claim/audit-events";
+import { CLAIM_NOT_PENDING_MESSAGE, CLEARED_CLAIM_PROOF } from "@/lib/admin-claim/status";
 
 export async function POST(req: NextRequest) {
   try {
@@ -147,17 +148,19 @@ export async function POST(req: NextRequest) {
     }
 
     // OTP correct — PENDING → IN_REVIEW. Clear OTP state. No member created (LIMITED only via invite).
-    await db.desaAdminClaim.update({
-      where: { id: claimId },
+    const moved = await db.desaAdminClaim.updateMany({
+      where: { id: claimId, status: "PENDING", otpHash: claim.otpHash },
       data: {
+        ...CLEARED_CLAIM_PROOF,
         status: "IN_REVIEW",
-        otpHash: null,
-        otpExpiresAt: null,
         otpFailedAttempts: 0,
         otpFrozenUntil: null,
         verifiedAt: now,
       },
     });
+    if (moved.count === 0) {
+      return NextResponse.json({ error: CLAIM_NOT_PENDING_MESSAGE }, { status: 409 });
+    }
 
     await writeAuditEvent({
       eventType: AUDIT_EVENT.OTP_CONFIRMED,

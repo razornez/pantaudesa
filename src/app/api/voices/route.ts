@@ -22,8 +22,9 @@ function computeTrustTier(voiceCount: number, helpfulCount: number, resolvedCoun
   return 1;
 }
 
-function displayName(user: { nama: string | null; username: string | null; email?: string | null } | null) {
-  return user?.nama ?? user?.username ?? user?.email ?? "Anonim";
+function displayName(user: { nama: string | null; username: string | null } | null) {
+  // Never fall back to email: this name is public.
+  return user?.nama ?? user?.username ?? "Warga";
 }
 
 function shapeVoice(
@@ -31,12 +32,12 @@ function shapeVoice(
     id: string; desaId: string; category: string; text: string;
     isAnon: boolean; authorId: string | null; createdAt: Date; resolvedAt: Date | null;
     status: string; photos: string[];
-    author: { id: string; nama: string | null; username: string | null; email?: string | null } | null;
+    author: { id: string; nama: string | null; username: string | null } | null;
     votes: { userId?: string; type: string }[];
     helpfuls: { userId: string }[];
     replies: {
       id: string; isAnon: boolean; isOfficialDesa: boolean; text: string; createdAt: Date;
-      author: { nama: string | null; username: string | null; email?: string | null } | null;
+      author: { nama: string | null; username: string | null } | null;
     }[];
   },
   opts: {
@@ -58,7 +59,7 @@ function shapeVoice(
     category: v.category as VoiceCategory,
     text: v.text,
     author: v.isAnon ? "Anonim" : displayName(v.author),
-    authorId: v.authorId,
+    authorId: v.isAnon ? null : v.authorId,
     isAnon: v.isAnon,
     authorIsAdminDesa: v.isAnon ? false : !!opts.authorAdminStatus,
     authorAdminDesaStatus: v.isAnon ? undefined : opts.authorAdminStatus,
@@ -87,12 +88,12 @@ function shapeVoice(
 }
 
 const VOICE_INCLUDE = {
-  author: { select: { id: true, nama: true, username: true, email: true, avatarUrl: true } },
+  author: { select: { id: true, nama: true, username: true, avatarUrl: true } },
   votes: { select: { userId: true, type: true } },
   helpfuls: { select: { userId: true } },
   replies: {
     orderBy: { createdAt: "asc" as const },
-    include: { author: { select: { id: true, nama: true, username: true, email: true, avatarUrl: true } } },
+    include: { author: { select: { id: true, nama: true, username: true, avatarUrl: true } } },
   },
 };
 
@@ -291,7 +292,7 @@ export async function POST(req: Request) {
     });
     const canonicalDesaId = desa?.id ?? desaId;
     const photoList = Array.isArray(photos) ? photos.filter((p) => typeof p === "string").slice(0, 3) : [];
-    const effectiveIsAnon = session?.user?.id ? false : true;
+    const effectiveIsAnon = !session?.user?.id || body.isAnon === true;
 
     const voice = await db.voice.create({
       data: {
@@ -324,7 +325,7 @@ export async function POST(req: Request) {
       actorUserId: session?.user?.id,
       type: NOTIF_TYPE.VOICE_CREATED,
       title: "Ada suara warga baru",
-      body: `${displayName(voice.author)} menulis suara warga untuk desa ini.`,
+      body: `${effectiveIsAnon ? "Warga anonim" : displayName(voice.author)} menulis suara warga untuk desa ini.`,
       metadata: { voiceId: voice.id, category },
     });
 

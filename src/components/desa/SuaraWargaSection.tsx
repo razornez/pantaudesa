@@ -26,7 +26,7 @@ function charCountColor(n: number): string {
 
 function getUserDisplayName(user: ReturnType<typeof useAuth>["user"]): string {
   if (!user) return "Anonim";
-  return user.nama ?? user.username ?? user.email ?? "Pengguna";
+  return user.nama ?? user.username ?? "Warga";
 }
 
 function CategoryPill({

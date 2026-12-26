@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { handleApiError } from "@/lib/api-error";
 import { writeAuditEvent } from "@/lib/admin-claim/audit";
 import { AUDIT_EVENT } from "@/lib/admin-claim/audit-events";
+import { CLEARED_CLAIM_PROOF } from "@/lib/admin-claim/status";
 import { ACTIVE_CLAIM_STATUSES, ACTIVE_MEMBER_STATUSES } from "@/lib/admin-claim/eligibility";
 
 type ClaimMethod = "OFFICIAL_EMAIL" | "WEBSITE_TOKEN" | "SUPPORT_REVIEW";
@@ -127,14 +128,19 @@ export async function POST(req: NextRequest) {
     const existing = await db.desaAdminClaim.findFirst({
       where: { userId, desaId },
       orderBy: { updatedAt: "desc" },
-      select: { id: true, status: true, method: true },
+      select: { id: true, status: true, method: true, officialEmail: true, websiteUrl: true },
     });
 
     let claim;
     let eventType: typeof AUDIT_EVENT[keyof typeof AUDIT_EVENT];
 
     if (existing && (existing.status === "PENDING" || existing.status === "IN_REVIEW")) {
-      // Update existing active claim
+      const evidenceChanged =
+        existing.method !== method ||
+        existing.officialEmail !== (officialEmail ?? null) ||
+        existing.websiteUrl !== (websiteUrl ?? null);
+
+      // Update existing active claim. New evidence has to be verified again.
       claim = await db.desaAdminClaim.update({
         where: { id: existing.id },
         data: {
@@ -142,6 +148,7 @@ export async function POST(req: NextRequest) {
           officialEmail: officialEmail ?? null,
           websiteUrl: websiteUrl ?? null,
           updatedAt: new Date(),
+          ...(evidenceChanged ? { status: "PENDING" as const, ...CLEARED_CLAIM_PROOF } : {}),
         },
         select: { id: true, status: true, method: true },
       });
@@ -168,6 +175,7 @@ export async function POST(req: NextRequest) {
       actorUserId: userId,
       claimId: claim.id,
       method,
+      previousStatus: existing?.status,
       nextStatus: claim.status,
       ipAddress: req.headers.get("x-forwarded-for") ?? undefined,
       userAgent: req.headers.get("user-agent") ?? undefined,

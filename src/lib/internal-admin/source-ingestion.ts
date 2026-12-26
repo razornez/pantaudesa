@@ -1,15 +1,21 @@
 import { autoMapFromText } from "@/lib/intake/auto-mapping";
+import {
+  BlockedUrlError,
+  parsePublicUrl,
+  safeFetchText,
+  type BlockedReason,
+  type SafeFetchResult,
+} from "@/lib/safe-fetch";
 
-const BLOCKED_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+const FETCH_TIMEOUT_MS = 15_000;
+const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 const LOGIN_HINTS = ["login", "signin", "masuk", "auth", "oauth"];
 
-function isPrivateIpv4(hostname: string) {
-  return /^10\./.test(hostname) ||
-    /^127\./.test(hostname) ||
-    /^169\.254\./.test(hostname) ||
-    /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname) ||
-    /^192\.168\./.test(hostname);
-}
+const BLOCKED_MESSAGES: Record<BlockedReason, string> = {
+  invalid_url: "URL sumber tidak valid.",
+  unsafe_scheme: "Hanya URL http/https yang diizinkan.",
+  private_ip_or_host: "URL lokal/private tidak boleh dipakai untuk ingestion.",
+};
 
 function extractHtmlText(html: string) {
   return html
@@ -23,18 +29,10 @@ function extractHtmlText(html: string) {
 export function validateSourceUrlForIngestion(rawUrl: string) {
   let url: URL;
   try {
-    url = new URL(rawUrl);
-  } catch {
-    return { ok: false as const, error: "URL sumber tidak valid." };
-  }
-
-  if (!["http:", "https:"].includes(url.protocol)) {
-    return { ok: false as const, error: "Hanya URL http/https yang diizinkan." };
-  }
-
-  const hostname = url.hostname.toLowerCase();
-  if (BLOCKED_HOSTS.has(hostname) || isPrivateIpv4(hostname)) {
-    return { ok: false as const, error: "URL lokal/private tidak boleh dipakai untuk ingestion." };
+    url = parsePublicUrl(rawUrl);
+  } catch (error) {
+    const reason = error instanceof BlockedUrlError ? error.reason : "invalid_url";
+    return { ok: false as const, error: BLOCKED_MESSAGES[reason] };
   }
 
   if (LOGIN_HINTS.some((token) => url.pathname.toLowerCase().includes(token))) {
@@ -50,25 +48,37 @@ export async function fetchSourceIngestionPreview(sourceUrl: string) {
     return validated;
   }
 
-  const response = await fetch(validated.url, {
-    method: "GET",
-    redirect: "follow",
-    headers: {
-      "User-Agent": "PantauDesaSourceIngestionBot/1.0 (+review-first; internal-admin)",
-      Accept: "text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.8",
-    },
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
+  let page: SafeFetchResult;
+  try {
+    page = await safeFetchText(validated.url.href, {
+      timeoutMs: FETCH_TIMEOUT_MS,
+      maxBytes: MAX_RESPONSE_BYTES,
+      headers: {
+        "User-Agent": "PantauDesaSourceIngestionBot/1.0 (+review-first; internal-admin)",
+        Accept: "text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.8",
+      },
+    });
+  } catch (error) {
     return {
       ok: false as const,
-      error: `Sumber merespons ${response.status}. Cek URL atau coba lagi nanti.`,
+      error: error instanceof BlockedUrlError
+        ? BLOCKED_MESSAGES[error.reason]
+        : "Sumber tidak bisa dihubungi. Cek URL atau coba lagi nanti.",
     };
   }
 
-  const contentType = response.headers.get("content-type") ?? "unknown";
-  const rawBody = await response.text();
+  if (page.status < 200 || page.status > 299) {
+    return {
+      ok: false as const,
+      error: `Sumber merespons ${page.status}. Cek URL atau coba lagi nanti.`,
+    };
+  }
+  if (page.truncated) {
+    return { ok: false as const, error: "Halaman sumber terlalu besar (maksimal 5 MB)." };
+  }
+
+  const contentType = page.contentType || "unknown";
+  const rawBody = page.body;
   const extractedText = contentType.includes("html")
     ? extractHtmlText(rawBody)
     : rawBody.replace(/\s+/g, " ").trim();

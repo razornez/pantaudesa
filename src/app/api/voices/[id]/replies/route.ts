@@ -8,8 +8,9 @@ interface Params {
   params: Promise<{ id: string }>;
 }
 
-function displayName(user: { nama: string | null; username: string | null; email: string | null } | null) {
-  return user?.nama ?? user?.username ?? user?.email ?? "Anonim";
+function displayName(user: { nama: string | null; username: string | null } | null) {
+  // Never fall back to email: this name is public.
+  return user?.nama ?? user?.username ?? "Warga";
 }
 
 function shapeReply(reply: {
@@ -19,7 +20,7 @@ function shapeReply(reply: {
   isOfficialDesa: boolean;
   text: string;
   createdAt: Date;
-  author: { nama: string | null; username: string | null; email: string | null } | null;
+  author: { nama: string | null; username: string | null } | null;
 }) {
   return {
     id: reply.id,
@@ -37,6 +38,7 @@ async function notifyVoiceReply(input: {
   desaId: string;
   actorUserId?: string;
   actorName: string;
+  isAnon: boolean;
   voiceAuthorId: string | null;
   isOfficialDesa: boolean;
 }) {
@@ -62,7 +64,7 @@ async function notifyVoiceReply(input: {
     type: NOTIF_TYPE.VOICE_REPLY_CREATED,
     title: input.isOfficialDesa ? "Ada balasan resmi desa" : "Ada komentar baru di suara warga",
     body: `${input.actorName} menambahkan komentar pada suara warga.`,
-    metadata: { voiceId: input.voiceId, actorUserId: input.actorUserId ?? null, official: input.isOfficialDesa },
+    metadata: { voiceId: input.voiceId, actorUserId: input.isAnon ? null : input.actorUserId ?? null, official: input.isOfficialDesa },
   })));
 }
 
@@ -87,8 +89,11 @@ export async function POST(req: Request, { params }: Params) {
     });
     if (!voice) return NextResponse.json({ error: "Suara warga tidak ditemukan" }, { status: 404 });
 
+    const effectiveIsAnon = !session?.user?.id || body.isAnon === true;
+
+    // An anonymous reply never carries the official badge: it would reveal the author.
     let isOfficialDesa = false;
-    if (session?.user?.id) {
+    if (session?.user?.id && !effectiveIsAnon) {
       const adminMember = await db.desaAdminMember.findFirst({
         where: {
           userId: session.user.id,
@@ -100,8 +105,6 @@ export async function POST(req: Request, { params }: Params) {
       isOfficialDesa = !!adminMember;
     }
 
-    const effectiveIsAnon = session?.user?.id ? false : true;
-
     const reply = await db.voiceReply.create({
       data: {
         voiceId: id,
@@ -110,7 +113,7 @@ export async function POST(req: Request, { params }: Params) {
         isOfficialDesa,
         authorId: session?.user?.id ?? null,
       },
-      include: { author: { select: { nama: true, username: true, email: true } } },
+      include: { author: { select: { nama: true, username: true } } },
     });
 
     void notifyVoiceReply({
@@ -118,6 +121,7 @@ export async function POST(req: Request, { params }: Params) {
       desaId: voice.desaId,
       actorUserId: session?.user?.id,
       actorName: shapeReply(reply).author,
+      isAnon: effectiveIsAnon,
       voiceAuthorId: voice.authorId,
       isOfficialDesa,
     });

@@ -6,6 +6,7 @@ import { verifyTokenHash, isTokenExpired } from "@/lib/admin-claim/token";
 import { checkWebsiteForToken } from "@/lib/admin-claim/website-token";
 import { writeAuditEvent } from "@/lib/admin-claim/audit";
 import { AUDIT_EVENT } from "@/lib/admin-claim/audit-events";
+import { CLAIM_NOT_PENDING_MESSAGE, CLEARED_CLAIM_PROOF } from "@/lib/admin-claim/status";
 
 // Website token check — on success: claim → IN_REVIEW only.
 // No AdminDesaMember is created here. LIMITED membership only comes from invite by a VERIFIED admin.
@@ -43,13 +44,17 @@ export async function POST(req: NextRequest) {
         tokenHash: true,
         tokenExpiresAt: true,
         websiteUrl: true,
+        method: true,
       },
     });
 
     if (!claim || claim.userId !== userId) {
       return NextResponse.json({ error: "Claim not found" }, { status: 404 });
     }
-    if (!claim.tokenHash || !claim.websiteUrl) {
+    if (claim.status !== "PENDING") {
+      return NextResponse.json({ error: CLAIM_NOT_PENDING_MESSAGE }, { status: 409 });
+    }
+    if (!claim.tokenHash || !claim.websiteUrl || claim.method !== "WEBSITE_TOKEN") {
       return NextResponse.json({ error: "No website token generated for this claim" }, { status: 400 });
     }
 
@@ -96,16 +101,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, found: false, reason: result.reason });
     }
 
-    // Token found → PENDING/IN_REVIEW claim → IN_REVIEW. No member created.
-    await db.desaAdminClaim.update({
-      where: { id: claimId },
-      data: {
-        status: "IN_REVIEW",
-        tokenHash: null,
-        tokenExpiresAt: null,
-        verifiedAt: new Date(),
-      },
+    // Token found → PENDING claim → IN_REVIEW. No member created.
+    // The filter repeats every check above, so evidence changed meanwhile is not approved.
+    const moved = await db.desaAdminClaim.updateMany({
+      where: { id: claimId, status: "PENDING", method: "WEBSITE_TOKEN", tokenHash: claim.tokenHash, websiteUrl: claim.websiteUrl },
+      data: { ...CLEARED_CLAIM_PROOF, status: "IN_REVIEW", verifiedAt: new Date() },
     });
+    if (moved.count === 0) {
+      return NextResponse.json({ error: CLAIM_NOT_PENDING_MESSAGE }, { status: 409 });
+    }
 
     await writeAuditEvent({
       eventType: AUDIT_EVENT.WEBSITE_TOKEN_FOUND,

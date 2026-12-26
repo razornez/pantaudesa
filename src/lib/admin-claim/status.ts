@@ -16,6 +16,19 @@ const CLAIM_TRANSITIONS: Record<ClaimStatus, ClaimStatus[]> = {
   APPROVED:  [],
 };
 
+// Written whenever a claim's email, website or method changes: proof of the old
+// evidence must not count for the new one.
+export const CLEARED_CLAIM_PROOF = {
+  tokenHash: null,
+  tokenExpiresAt: null,
+  otpHash: null,
+  otpExpiresAt: null,
+  verifiedAt: null,
+} as const;
+
+export const CLAIM_NOT_PENDING_MESSAGE =
+  "Klaim ini tidak sedang menunggu verifikasi. Muat ulang halaman untuk melihat status terbaru.";
+
 // Member transitions enforced at application layer.
 // LIMITED → VERIFIED: claim APPROVED by internal admin.
 // VERIFIED/LIMITED → REVOKED: VERIFIED admin removes, or internal admin removes.

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as safeFetch from "@/lib/safe-fetch";
 import {
   fetchSourceIngestionPreview,
   validateSourceUrlForIngestion,
@@ -6,7 +7,6 @@ import {
 
 describe("source ingestion safeguards", () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -26,18 +26,11 @@ describe("source ingestion safeguards", () => {
   });
 
   it("extracts readable text and auto-mapped suggestions from html", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        headers: {
-          get(name: string) {
-            return name.toLowerCase() === "content-type" ? "text/html; charset=utf-8" : null;
-          },
-        },
-        async text() {
-          return `
+    vi.spyOn(safeFetch, "safeFetchText").mockResolvedValue({
+      status: 200,
+      contentType: "text/html; charset=utf-8",
+      truncated: false,
+      body: `
             <html>
               <body>
                 <h1>Profil Desa</h1>
@@ -46,10 +39,8 @@ describe("source ingestion safeguards", () => {
                 <script>window.secret = "ignore me"</script>
               </body>
             </html>
-          `;
-        },
-      }),
-    );
+          `,
+    });
 
     const result = await fetchSourceIngestionPreview("https://desa.example.id/profil");
 
@@ -64,17 +55,12 @@ describe("source ingestion safeguards", () => {
   });
 
   it("returns honest failure when upstream source is unavailable", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 503,
-        headers: { get: () => "text/html" },
-        async text() {
-          return "temporary outage";
-        },
-      }),
-    );
+    vi.spyOn(safeFetch, "safeFetchText").mockResolvedValue({
+      status: 503,
+      contentType: "text/html",
+      truncated: false,
+      body: "temporary outage",
+    });
 
     await expect(fetchSourceIngestionPreview("https://desa.example.id/status")).resolves.toEqual({
       ok: false,
