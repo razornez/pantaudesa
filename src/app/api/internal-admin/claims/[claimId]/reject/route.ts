@@ -4,6 +4,8 @@ import { handleApiError } from "@/lib/api-error";
 import { requireInternalAdminSession } from "@/lib/auth/internal-admin";
 import { writeAuditEvent } from "@/lib/admin-claim/audit";
 import { AUDIT_EVENT } from "@/lib/admin-claim/audit-events";
+import { sendClaimDecisionEmail } from "@/lib/email/admin-claim-email";
+import { createNotification, NOTIF_TYPE } from "@/lib/notifications/create-notification";
 
 const FRAUD_COOLDOWN_DAYS = 3;
 const DEFAULT_COOLDOWN_DAYS = 1;
@@ -129,8 +131,27 @@ export async function POST(
       userAgent: req.headers.get("user-agent") ?? undefined,
     });
 
+    // Neither call throws: a lost message must not undo the decision.
+    await createNotification({
+      userId: claim.userId,
+      desaId: claim.desaId,
+      type: NOTIF_TYPE.CLAIM_REJECTED,
+      title: "Klaim Admin Desa belum disetujui",
+      body: `Klaim untuk ${claim.desa.nama} belum disetujui. ${fixInstructions}`,
+      metadata: { claimId },
+    });
+    const emailResult = await sendClaimDecisionEmail({
+      decision: "REJECTED",
+      toEmail: claim.user.email,
+      desaName: claim.desa.nama,
+      reason: reasonText,
+      instructions: fixInstructions,
+      reapplyAllowedAt,
+    });
+
     return NextResponse.json({
       ok: true,
+      emailSent: emailResult.ok,
       claimId,
       newStatus: "REJECTED",
       isFraud,

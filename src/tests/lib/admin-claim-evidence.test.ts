@@ -86,7 +86,8 @@ describe("claim evidence", () => {
   });
 
   it("does not accept a website token as an email link", async () => {
-    const { rawToken } = await (await websiteToken(post({ claimId: "id1", websiteUrl: "https://desa.go.id" }))).json();
+    const { rawToken, instruction, tokenPayload } = await (await websiteToken(post({ claimId: "id1", websiteUrl: "https://desa.go.id" }))).json();
+    expect(instruction).toContain(tokenPayload); // following the instruction must satisfy the checker
     await openLink(rawToken);
     expect(state.claim.status).toBe("PENDING");
 

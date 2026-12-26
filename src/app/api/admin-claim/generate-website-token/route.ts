@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
       // Raw token shown once — instruct user to place on website
       rawToken,
       tokenPayload: makeWebsiteTokenPayload(rawToken),
-      instruction: `Tambahkan teks berikut ke halaman utama website desa sebagai meta tag atau konten tersembunyi: <meta name="pantaudesa-verification" content="${rawToken}">`,
+      instruction: `Tambahkan teks berikut ke halaman utama website desa sebagai meta tag atau konten tersembunyi: <meta name="pantaudesa" content="${makeWebsiteTokenPayload(rawToken)}">`,
       expiresAt: expiresAt.toISOString(),
     });
   } catch (err) {
