@@ -1,4 +1,4 @@
-import Link from "next/link";
+import DesaLink from "@/components/desa/DesaLink";
 import { CalendarClock, FileText, MapPin } from "lucide-react";
 import { Desa } from "@/lib/types";
 import { formatRupiah } from "@/lib/utils";
@@ -18,7 +18,7 @@ export default function DesaCard({ desa }: Props) {
   const sourceSummary = desa.sourceSummary ?? desa.ringkasanSumber ?? "Sumber publik belum tercatat.";
 
   return (
-    <Link
+    <DesaLink
       href={`/desa/${desa.id}`}
       className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
       aria-label={`Lihat detail ${desa.nama}, ${desa.kecamatan}, ${desa.kabupaten}`}
@@ -103,6 +103,6 @@ export default function DesaCard({ desa }: Props) {
           </div>
         )}
       </div>
-    </Link>
+    </DesaLink>
   );
 }

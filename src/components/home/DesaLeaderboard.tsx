@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import DesaLink from "@/components/desa/DesaLink";
 import { ArrowRight, TrendingDown, MapPin, Trophy, Map, Search, type LucideIcon } from "lucide-react";
 import { Desa } from "@/lib/types";
 import { BADGE_STYLES } from "@/lib/badge";
@@ -32,7 +33,7 @@ function PodiumBlock({ desa, rank }: { desa: Desa; rank: 1 | 2 | 3 }) {
   }[rank];
 
   return (
-    <Link href={`/desa/${desa.id}`} className="flex-1 flex flex-col items-center group">
+    <DesaLink href={`/desa/${desa.id}`} className="flex-1 flex flex-col items-center group">
       {/* Card above podium */}
       <div className={`w-full bg-gradient-to-b ${config.bg} border ${config.border} rounded-t-2xl pt-3 pb-2 px-1.5 text-center shadow-sm group-hover:brightness-95 transition-all`}>
         <div className="text-xl mb-1">{medal}</div>
@@ -54,7 +55,7 @@ function PodiumBlock({ desa, rank }: { desa: Desa; rank: 1 | 2 | 3 }) {
       <div className={`w-full ${config.height} ${config.podiumBg} border-x border-b ${config.border} rounded-b flex items-center justify-center`}>
         <span className={`text-xs font-black ${config.textAccent} opacity-60`}>#{rank}</span>
       </div>
-    </Link>
+    </DesaLink>
   );
 }
 
@@ -65,7 +66,7 @@ function RankRow({ desa, rank, warning = false }: { desa: Desa; rank: number; wa
   const styles = badge ? BADGE_STYLES[badge.warna] : null;
 
   return (
-    <Link
+    <DesaLink
       href={`/desa/${desa.id}`}
       className={`flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors group border-b border-slate-50 last:border-0 ${warning ? "hover:bg-amber-50/40" : ""}`}
     >
@@ -105,7 +106,7 @@ function RankRow({ desa, rank, warning = false }: { desa: Desa; rank: number; wa
         </span>
       </div>
       <ArrowRight size={13} className="text-slate-300 group-hover:text-indigo-400 transition-colors flex-shrink-0" />
-    </Link>
+    </DesaLink>
   );
 }
 

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import DesaLink from "@/components/desa/DesaLink";
 import Image from "next/image";
 import { Radar, Search, ArrowRight } from "lucide-react";
 import { Desa } from "@/lib/types";
@@ -61,7 +61,7 @@ export default function AlertDiniSection({ desa }: Props) {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {perluDitinjau.map((d, i) => (
-            <Link
+            <DesaLink
               key={d.id}
               href={`/desa/${d.id}`}
               className="group relative min-h-[44px] overflow-hidden rounded-2xl border border-amber-100 bg-white p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-amber-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
@@ -103,7 +103,7 @@ export default function AlertDiniSection({ desa }: Props) {
                   <ArrowRight size={13} className="text-amber-500 transition-all group-hover:translate-x-1 group-hover:text-amber-700" aria-hidden />
                 </div>
               </div>
-            </Link>
+            </DesaLink>
           ))}
         </div>
       </div>

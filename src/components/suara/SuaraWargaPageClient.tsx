@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import DesaLink from "@/components/desa/DesaLink";
 import { ArrowRight, BarChart2, Filter, Megaphone, Search, X } from "lucide-react";
 import {
   CitizenVoice,
@@ -26,14 +27,13 @@ function GlobalVoiceCard({
 }) {
   return (
     <div className="space-y-1.5">
-      <Link
+      <DesaLink
         href={`/desa/${voice.desaSlug ?? voice.desaId}`}
-        prefetch={false}
         className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-100 hover:text-indigo-800"
       >
         {voice.desaNama ? `Lihat profil ${voice.desaNama}` : "Lihat profil desa"}
         <ArrowRight size={10} />
-      </Link>
+      </DesaLink>
       <VoiceCard
         voice={voice}
         onHelpful={onHelpful}

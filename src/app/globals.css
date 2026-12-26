@@ -545,6 +545,26 @@ summary {
   display: none;
 }
 
+/* Loading — must be clearly visible on the warm canvas, not a near-white block */
+@keyframes skeleton-sweep { from { background-position: 180% 0; } to { background-position: -80% 0; } }
+.skeleton {
+  background: linear-gradient(100deg, #E2E5EC 35%, #F3F4F8 50%, #E2E5EC 65%) 0 0 / 220% 100%;
+  animation: skeleton-sweep 1.5s linear infinite;
+}
+@keyframes loading-bar { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.loading-bar {
+  position: fixed; inset: 0 0 auto; z-index: 70; height: 3px; overflow: hidden;
+  background: var(--indigo-100);
+}
+.loading-bar::after {
+  content: ""; display: block; width: 34%; height: 100%; border-radius: 999px;
+  background: var(--indigo-600);
+  animation: loading-bar 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton, .loading-bar::after { animation-duration: 4s; }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    DESA DETAIL v2 · Cinematic scrollytelling — card families + motion
    Additive only. Reuses existing .shadow-lux-1 / .ring-hair / .glass.
