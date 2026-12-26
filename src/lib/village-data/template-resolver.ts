@@ -31,6 +31,7 @@ function toTemplateCache(key: string, data: ResolvedTemplate) {
 /** Call after toggling component visibility so the cache reflects the change immediately. */
 export function invalidateTemplateCache(desaId: string) {
   _inflight.delete(desaId);
+  _inflight.delete(`${desaId}:strict`);
 }
 
 export function invalidateAllTemplateCaches() {
@@ -430,29 +431,37 @@ async function getPublishedDataDesaViaSupabase(
  * Resolve the full template for a desa, including component visibility overrides.
  * Falls back to DETAIL_FIELD_STANDARDS constants if DB tables don't exist yet.
  */
-export function resolveDesaTemplate(desaId: string): Promise<ResolvedTemplate> {
+export function resolveDesaTemplate(
+  desaId: string,
+  /** Public pages are cached, so they must fail instead of storing the fallback template. */
+  { throwOnReadError = false }: { throwOnReadError?: boolean } = {},
+): Promise<ResolvedTemplate> {
+  const inflightKey = throwOnReadError ? `${desaId}:strict` : desaId;
   const cached = fromTemplateCache(desaId);
   if (cached) return Promise.resolve(cached);
 
   // Deduplicate: if a request is already in-flight for this desaId, reuse it.
-  const inflight = _inflight.get(desaId);
+  const inflight = _inflight.get(inflightKey);
   if (inflight) return inflight;
 
-  const promise = _resolveDesaTemplateFromDB(desaId).then(result => {
+  const promise = _resolveDesaTemplateFromDB(desaId, throwOnReadError).then(result => {
     if (result.templateId !== "fallback") {
       toTemplateCache(desaId, result);
     }
-    _inflight.delete(desaId);
+    _inflight.delete(inflightKey);
     return result;
   }).catch(e => {
-    _inflight.delete(desaId);
+    _inflight.delete(inflightKey);
     throw e;
   });
-  _inflight.set(desaId, promise);
+  _inflight.set(inflightKey, promise);
   return promise;
 }
 
-async function _resolveDesaTemplateFromDB(desaId: string): Promise<ResolvedTemplate> {
+async function _resolveDesaTemplateFromDB(
+  desaId: string,
+  throwOnReadError: boolean,
+): Promise<ResolvedTemplate> {
   if (!db) {
     return (await resolveDesaTemplateViaSupabase(desaId)) ?? buildFallbackTemplate();
   }
@@ -581,6 +590,7 @@ async function _resolveDesaTemplateFromDB(desaId: string): Promise<ResolvedTempl
       const supabaseResolved = await resolveDesaTemplateViaSupabase(desaId).catch(() => null);
       if (supabaseResolved) return supabaseResolved;
     }
+    if (throwOnReadError) throw e;
     if (process.env.NODE_ENV === "development") {
       console.error("[template-resolver] error for", desaId, e);
     }

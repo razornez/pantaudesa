@@ -44,10 +44,14 @@ import ChPeta from "@/components/desa/v2/showcase/ChPeta";
 
 import type { Metadata } from "next";
 
-// "force-dynamic" would bypass unstable_cache in App Router — then every
-// request hits the DB cold. Use revalidate instead so Next.js ISR cache
-// works and detail pages are served from cache for up to 5 minutes.
+// Rendered on the first visit, then served from the cache and refreshed every
+// 5 minutes. Without generateStaticParams, Next.js renders this route on every
+// request and ignores revalidate.
 export const revalidate = 300;
+
+export function generateStaticParams() {
+  return [];
+}
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -119,7 +123,11 @@ export default async function DesaDetailPage({ params }: Props) {
   publicPerfLog("public.desa-detail", "getDesaByIdOrSlugWithFallback()", desaTimer);
   if (!desa) return notFound();
 
-  const templateData = await getPublishedTemplateData(desa.prismaId ?? desa.id);
+  const desaDbId = desa.prismaId ?? desa.id;
+  const [templateData, voicePreview] = await Promise.all([
+    getPublishedTemplateData(desaDbId),
+    getVoicePreviewForDesaFromDb(desaDbId),
+  ]);
   const runtimeManifest = buildRuntimeTemplateManifest(templateData.resolvedTemplate);
   publicPerfLog("public.desa-detail", "routeDataReady", routeTimer);
 
@@ -219,7 +227,7 @@ export default async function DesaDetailPage({ params }: Props) {
   const showFirstView = visibleSlots.includes("first_view");
 
   const voiceSummary = showSuaraSection
-    ? await getVoicePreviewForDesaFromDb(desaView.prismaId ?? desaView.id)
+    ? voicePreview
     : { total: 0, preview: [] as VoicePreviewItem[] };
 
   // Registry-only components (non-legacy renderers, e.g. agenda_desa)
