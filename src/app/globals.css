@@ -108,17 +108,6 @@ summary {
 }
 
 
-/* ── Hero ticker marquee ──────────────────────────────────────────────── */
-@keyframes ticker {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-33.333%); }
-}
-
-.animate-ticker {
-  animation: ticker 28s linear infinite;
-  will-change: transform;
-}
-
 /* ── Brush highlight sweep ────────────────────────────────────────────── */
 @keyframes brush-sweep {
   from { transform: scaleX(0); opacity: 0.6; }
@@ -193,7 +182,6 @@ summary {
   .risk-pulse-dot,
   .animate-check-pop,
   .animate-fade-up,
-  .animate-ticker,
   .brush-highlight::before {
     animation: none !important;
   }

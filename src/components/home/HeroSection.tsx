@@ -16,31 +16,6 @@ const RECEIPT_BARS = [
   { label: "Dana Siaga",        persen: 31, color: "bg-rose-400"    },
 ];
 
-const TICKER_ITEMS = [
-  { nama: "Desa Sukamaju",      persen: 95, status: "baik"   },
-  { nama: "Desa Sumber Rejeki", persen: 96, status: "baik"   },
-  { nama: "Desa Baru Makmur",   persen: 95, status: "baik"   },
-  { nama: "Desa Mekar Sari",    persen: 90, status: "baik"   },
-  { nama: "Desa Harapan Jaya",  persen: 80, status: "sedang" },
-  { nama: "Desa Karang Indah",  persen: 70, status: "sedang" },
-  { nama: "Desa Mataram Baru",  persen: 55, status: "rendah" },
-  { nama: "Desa Pura Harapan",  persen: 35, status: "rendah" },
-];
-
-const DOT_GLOW: Record<string, string> = {
-  baik:   "bg-emerald-400 shadow-[0_0_7px_2px_rgba(52,211,153,0.8)]",
-  sedang: "bg-amber-400   shadow-[0_0_7px_2px_rgba(251,191,36,0.8)]",
-  rendah: "bg-rose-400    shadow-[0_0_7px_2px_rgba(251,113,133,0.8)]",
-};
-
-const PCT_COLOR: Record<string, string> = {
-  baik:   "text-emerald-200",
-  sedang: "text-amber-200",
-  rendah: "text-rose-300",
-};
-
-const TICKER_LOOP = [...TICKER_ITEMS, ...TICKER_ITEMS, ...TICKER_ITEMS];
-
 // ─── Component ────────────────────────────────────────────────────────────────
 
 interface Props {
@@ -210,9 +185,9 @@ export default function HeroSection({ totalDesa, tahun }: Props) {
             <div className="bg-white/95 backdrop-blur-sm rounded-t-2xl pt-7 px-5 pb-4 shadow-[0_20px_60px_rgba(0,0,0,0.35)]">
               <div className="receipt-perf mb-4 -mx-5" />
 
-              <p className="text-[9px] text-slate-400 uppercase tracking-widest font-mono mb-0.5">Dana Desa {tahun}</p>
+              <p className="text-[9px] text-slate-400 uppercase tracking-widest font-mono mb-0.5">Contoh tampilan · {tahun}</p>
               <p className="text-sm font-bold text-slate-800 mb-0.5">Desa Sukamaju</p>
-              <p className="text-[10px] text-slate-400 mb-4 font-mono">Ciawi · Bogor · Jawa Tengah</p>
+              <p className="text-[10px] text-slate-400 mb-4 font-mono">Bukan data desa sungguhan</p>
 
               <div className="space-y-3.5">
                 {RECEIPT_BARS.map((bar, i) => (
@@ -249,24 +224,6 @@ export default function HeroSection({ totalDesa, tahun }: Props) {
             </div>
 
             <div className="absolute -bottom-3 left-6 right-6 h-6 bg-indigo-900/30 blur-xl rounded-full" />
-          </div>
-        </div>
-      </div>
-
-      {/* ── Live Ticker ────────────────────────────────────────────────────── */}
-      <div
-        className={`relative z-10 mt-6 lg:mt-2 border-t border-white/10 transition-opacity duration-700 delay-500 ${ready ? "opacity-100" : "opacity-0"}`}
-      >
-        <div className="overflow-hidden py-3">
-          <div className="flex animate-ticker">
-            {TICKER_LOOP.map((item, i) => (
-              <div key={i} className="inline-flex items-center gap-2 mx-5 whitespace-nowrap flex-shrink-0">
-                <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${DOT_GLOW[item.status]}`} />
-                <span className="text-xs text-indigo-200/80 font-medium">{item.nama}</span>
-                <span className={`text-xs font-mono font-bold ${PCT_COLOR[item.status]}`}>{item.persen}%</span>
-                <span className="text-indigo-300/40 text-xs mx-1">·</span>
-              </div>
-            ))}
           </div>
         </div>
       </div>
