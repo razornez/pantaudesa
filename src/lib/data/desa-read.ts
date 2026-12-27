@@ -880,6 +880,7 @@ function mapDesaRecord(record: DesaRecord): DesaListItem {
     totalAnggaran,
     terealisasi,
     persentaseSerapan: percent,
+    websiteUrl: record.websiteUrl,
     status,
     tahun,
     penduduk: record.jumlahPenduduk ?? 0,
@@ -1247,7 +1248,7 @@ export function invalidateDesaListCache() {
 
 const getCachedDesaDetailItem = unstable_cache(
   fetchDesaDetailItem,
-  ["pantau-desa-public-detail-v4"],
+  ["pantau-desa-public-detail-v5"],
   { revalidate: 300, tags: ["desa-public"] },
 );
 

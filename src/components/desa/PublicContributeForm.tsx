@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Upload, ShieldCheck, CheckCircle2, Loader2, X, Heart } from "lucide-react";
+import { Upload, ShieldCheck, CheckCircle2, Loader2, X } from "lucide-react";
 import { DOCUMENT_CATEGORIES } from "@/lib/storage/upload-validation";
 
 interface Props {
@@ -16,51 +16,6 @@ interface Props {
   formatLabels: string[];
   maxFileMb: number;
 }
-
-const DATA_SOURCES = [
-  {
-    label: "DJPK Kemenkeu",
-    detail: "Dana Desa & transfer fiskal tahunan",
-    dot: "#10B981",
-    bg: "rgba(16,185,129,.08)",
-    ring: "rgba(16,185,129,.20)",
-  },
-  {
-    label: "Kemendesa IDM 2024",
-    detail: "Kategori & indeks desa membangun",
-    dot: "#4F46E5",
-    bg: "rgba(79,70,229,.08)",
-    ring: "rgba(79,70,229,.20)",
-  },
-  {
-    label: "Dukcapil GIS Kemendagri",
-    detail: "Kependudukan, KK, luas & batas wilayah",
-    dot: "#14B8A6",
-    bg: "rgba(20,184,166,.08)",
-    ring: "rgba(20,184,166,.20)",
-  },
-  {
-    label: "OpenStreetMap",
-    detail: "Koordinat GPS & geometri desa",
-    dot: "#84CC16",
-    bg: "rgba(132,204,22,.08)",
-    ring: "rgba(132,204,22,.22)",
-  },
-  {
-    label: "Open-Meteo",
-    detail: "Topografi, ketinggian & elevasi lahan",
-    dot: "#0EA5E9",
-    bg: "rgba(14,165,233,.08)",
-    ring: "rgba(14,165,233,.20)",
-  },
-  {
-    label: "OpenSID website desa",
-    detail: "Kepala desa, perangkat & profil resmi",
-    dot: "#8B5CF6",
-    bg: "rgba(139,92,246,.08)",
-    ring: "rgba(139,92,246,.20)",
-  },
-] as const;
 
 type Status = "idle" | "submitting" | "done" | "error";
 
@@ -118,121 +73,32 @@ export default function PublicContributeForm({
   }
 
   return (
-    <section className="rounded-2xl border border-indigo-100 bg-white shadow-sm overflow-hidden">
-      {/* Provenance — always visible */}
-      <div className="px-5 pt-5 pb-4 border-b border-slate-100">
-        <p className="text-[10.5px] font-semibold uppercase tracking-[.14em] text-indigo-500 mb-2">
-          Data yang sudah kami kumpulkan
-        </p>
-        <p className="text-[13px] leading-relaxed text-slate-700 mb-4">
-          Data <span className="font-semibold text-slate-800">{desaNama}</span> yang kamu baca ini
-          dikumpulkan susah payah dari{" "}
-          <span className="font-semibold text-indigo-700">6 sumber resmi berbeda</span> — supaya
-          kamu bisa memantau desamu tanpa harus mencari sendiri.
-        </p>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {DATA_SOURCES.map((s) => (
-            <div
-              key={s.label}
-              className="flex items-start gap-2.5 rounded-xl px-3 py-2.5"
-              style={{ background: s.bg, boxShadow: `inset 0 0 0 1px ${s.ring}` }}
-            >
-              <span
-                className="mt-[5px] h-2 w-2 flex-shrink-0 rounded-full"
-                style={{ background: s.dot }}
-                aria-hidden
-              />
-              <div className="min-w-0">
-                <p className="text-[12px] font-semibold text-slate-800 leading-tight">{s.label}</p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">{s.detail}</p>
-              </div>
-            </div>
+    <section id="lengkapi" className="lux-card scroll-mt-36 p-4 sm:p-6">
+      <h2 className="text-lg font-semibold tracking-tight text-ink-1">
+        {missing.length > 0 ? "Belum tersedia" : "Punya data yang lebih baru?"}
+      </h2>
+      {missing.length > 0 ? (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {missing.map((label) => (
+            <li key={label} className="rounded-full bg-black/[.04] px-3 py-1 text-xs text-ink-2">{label}</li>
           ))}
-        </div>
-        {missing.length > 0 ? (
-          <div className="mt-3 space-y-2">
-            {/* Why is data missing — plain language explanation */}
-            <div
-              className="rounded-xl px-3.5 py-3"
-              style={{ background: "rgba(248,250,252,1)", boxShadow: "inset 0 0 0 1px rgba(148,163,184,.25)" }}
-            >
-              <p className="text-[11.5px] font-semibold text-slate-700 mb-1.5">
-                Kenapa ada data yang belum kami isi?
-              </p>
-              <p className="text-[11.5px] leading-relaxed text-slate-500">
-                Bukan karena tidak mencoba. Beberapa data memang{" "}
-                <span className="font-medium text-slate-700">belum tersedia secara digital</span> di mana pun:
-              </p>
-              <ul className="mt-2 space-y-1.5">
-                <li className="flex items-start gap-2 text-[11.5px] leading-relaxed text-slate-500">
-                  <span className="mt-[5px] h-1.5 w-1.5 flex-shrink-0 rounded-full bg-slate-300" aria-hidden />
-                  <span>
-                    <span className="font-medium text-slate-700">Nama kepala desa</span> — tidak ada database
-                    nasional yang terbuka. Data ini hanya ada di kantor desa masing-masing.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2 text-[11.5px] leading-relaxed text-slate-500">
-                  <span className="mt-[5px] h-1.5 w-1.5 flex-shrink-0 rounded-full bg-slate-300" aria-hidden />
-                  <span>
-                    <span className="font-medium text-slate-700">Dokumen & anggaran rinci</span> — setiap desa
-                    menyimpan sendiri, belum ada sistem terpusat yang bisa diakses publik.
-                  </span>
-                </li>
-              </ul>
-            </div>
-            {/* CTA */}
-            <div
-              className="flex items-start gap-2.5 rounded-xl px-3.5 py-3"
-              style={{ background: "rgba(99,102,241,.06)", boxShadow: "inset 0 0 0 1px rgba(99,102,241,.18)" }}
-            >
-              <Heart size={14} className="mt-0.5 flex-shrink-0 text-indigo-500" aria-hidden />
-              <div className="text-[11.5px] leading-relaxed text-indigo-900">
-                <span className="font-semibold">Di sinilah kamu bisa bantu.</span>{" "}
-                Data yang masih kosong untuk {desaNama}: {missing.join(", ")}.{" "}
-                <span className="text-indigo-700">
-                  Kalau kamu punya akses ke dokumen resmi desa ini — bahkan foto SK atau laporan —
-                  kirim ke kami. Kontribusimu berarti bagi ribuan warga.
-                </span>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div
-            className="mt-3 flex items-start gap-2.5 rounded-xl px-3.5 py-3"
-            style={{ background: "rgba(16,185,129,.06)", boxShadow: "inset 0 0 0 1px rgba(16,185,129,.18)" }}
-          >
-            <Heart size={14} className="mt-0.5 flex-shrink-0 text-emerald-600" aria-hidden />
-            <p className="text-[11.5px] leading-relaxed text-emerald-900">
-              <span className="font-semibold">Data desa ini cukup lengkap</span>, tapi selalu ada
-              yang bisa diperbaiki. Kalau kamu punya dokumen resmi terbaru, tetap bantu kami
-              perbarui.
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Header / toggle */}
+        </ul>
+      ) : null}
+      <p className="mt-3 text-sm leading-relaxed text-ink-3">
+        Punya dokumen resmi {desaNama}? Kirim ke kami. Tim PantauDesa akan memeriksanya sebelum ditampilkan.
+      </p>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-indigo-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+        className="btn-lux btn-lux-ghost mt-4 w-full sm:w-auto"
         aria-expanded={open}
       >
-        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-          <Upload size={18} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold uppercase tracking-wide text-indigo-600">Gotong royong data</span>
-          <span className="block text-sm font-bold text-slate-800">Bantu lengkapi data {desaNama}</span>
-          <span className="mt-0.5 block text-xs text-slate-500">
-            Punya dokumen resmi desa ini? Kirim untuk ditinjau tim PantauDesa.
-          </span>
-        </span>
-        <span className="flex-shrink-0 text-xs font-semibold text-indigo-600">{open ? "Tutup" : "Buka"}</span>
+        <Upload size={16} aria-hidden />
+        {open ? "Tutup formulir" : "Bantu lengkapi data"}
       </button>
 
       {open && (
-        <div className="border-t border-slate-100 px-5 py-5">
+        <div className="mt-5 border-t border-hair pt-5">
           {/* Admin-desa official-channel notice */}
           <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3">
             <ShieldCheck size={16} className="mt-0.5 flex-shrink-0 text-amber-600" />
@@ -280,7 +146,7 @@ export default function PublicContributeForm({
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  className="select-lux"
                 >
                   {DOCUMENT_CATEGORIES.map((c) => (
                     <option key={c.value} value={c.value}>{c.label}</option>
@@ -297,7 +163,7 @@ export default function PublicContributeForm({
                   onChange={(e) => setTitle(e.target.value)}
                   maxLength={200}
                   placeholder={`Mis. APBDes ${desaNama} 2024`}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  className="field-lux"
                 />
               </div>
 
@@ -337,7 +203,7 @@ export default function PublicContributeForm({
                   maxLength={500}
                   rows={2}
                   placeholder="Sumber dokumen, tahun, atau konteks lain"
-                  className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  className="textarea-lux"
                 />
               </div>
 
@@ -349,7 +215,7 @@ export default function PublicContributeForm({
                   onChange={(e) => setName(e.target.value)}
                   maxLength={120}
                   placeholder="Nama kamu (opsional)"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  className="field-lux"
                 />
                 <input
                   type="text"
@@ -357,7 +223,7 @@ export default function PublicContributeForm({
                   onChange={(e) => setContact(e.target.value)}
                   maxLength={160}
                   placeholder="Email/HP untuk follow-up (opsional)"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  className="field-lux"
                 />
               </div>
 
@@ -382,7 +248,7 @@ export default function PublicContributeForm({
               <button
                 type="submit"
                 disabled={!canSubmit}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn-lux btn-lux-primary w-full"
               >
                 {status === "submitting" ? (
                   <>

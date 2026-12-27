@@ -1,5 +1,5 @@
 import { SITE_URL } from "@/lib/site-url";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDesaByIdOrSlugWithFallback } from "@/lib/data/desa-read";
@@ -12,6 +12,7 @@ import {
   toPublishedPerangkatDesaArray,
   toPublishedRiwayatArray,
 } from "@/lib/data/desa-template-public-view";
+import { isOwnWebsite, withoutGuessedWebsiteValues } from "@/lib/village-data/website-values";
 import { mergePublishedSkorTransparansi } from "@/lib/data/desa-public-view";
 import { getPublishedTemplateData } from "@/lib/data/village-template-read";
 import PublicContributeForm from "@/components/desa/PublicContributeForm";
@@ -30,17 +31,15 @@ import {
 import { buildRuntimeTemplateManifest } from "@/lib/village-data/runtime-template-manifest";
 import type { ComponentRendererType } from "@/lib/village-data/component-catalog-manifest";
 import { PUBLIC_TEMPLATE_RENDERER_REGISTRY } from "@/components/desa/public-template-registry";
-import DetailV2Shell, { type ChapterRailItem } from "@/components/desa/v2/DetailV2Shell";
 import ShareBar from "@/components/desa/ShareBar";
 import ChIdentity from "@/components/desa/v2/ChIdentity";
 import ChSumber from "@/components/desa/v2/ChSumber";
 import ChAnggaran from "@/components/desa/v2/ChAnggaran";
-import ChKinerja from "@/components/desa/v2/ChKinerja";
-import ChIsiDesa from "@/components/desa/v2/ChIsiDesa";
-import ChTransparansi from "@/components/desa/v2/ChTransparansi";
+import ChKinerja, { hasKinerja } from "@/components/desa/v2/ChKinerja";
+import ChIsiDesa, { hasProfil } from "@/components/desa/v2/ChIsiDesa";
+import { ChPerangkat, ChTransparansi } from "@/components/desa/v2/ChTransparansi";
 import ChPanduan from "@/components/desa/v2/ChPanduan";
 import ChSuara, { type VoicePreviewItem } from "@/components/desa/v2/ChSuara";
-import ChPeta from "@/components/desa/v2/showcase/ChPeta";
 
 import type { Metadata } from "next";
 
@@ -57,17 +56,6 @@ interface Props {
   params: Promise<{ id: string }>;
 }
 
-const SLOT_RAIL_LABEL: Record<PublicDetailSlotKey, string> = {
-  first_view: "Kenalan",
-  sumber_dokumen: "Sumber & Dokumen",
-  transparansi: "Transparansi",
-  ringkasan_anggaran: "Anggaran",
-  kinerja_anggaran: "Kinerja",
-  kelengkapan_desa: "Isi Desa",
-  panduan_warga: "Panduan",
-  suara_warga: "Suara Warga",
-};
-
 const BASE_URL = SITE_URL;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -75,7 +63,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const desa = await getDesaByIdOrSlugWithFallback(id);
   if (!desa) return { title: "Desa Tidak Ditemukan" };
 
-  const title = `${desa.nama}, ${desa.kabupaten} - Data Desa Transparan | PantauDesa`;
+  const title = `${desa.nama}, ${desa.kabupaten} - Data Desa Transparan`;
   const description = `Data resmi ${desa.nama}, ${desa.kecamatan}, ${desa.kabupaten}, ${desa.provinsi}. Lihat dana desa, anggaran APBDes, jumlah penduduk, dan sumber datanya.`;
   const pageUrl = `${BASE_URL}/desa/${desa.id}`;
   const ogImage = `${BASE_URL}/desa/${desa.id}/opengraph-image`;
@@ -131,7 +119,12 @@ export default async function DesaDetailPage({ params }: Props) {
   const runtimeManifest = buildRuntimeTemplateManifest(templateData.resolvedTemplate);
   publicPerfLog("public.desa-detail", "routeDataReady", routeTimer);
 
-  const publishedValues = templateData.publishedValues;
+  const { publishedValues, fieldSources } = withoutGuessedWebsiteValues({
+    nama: desa.nama,
+    websiteUrl: desa.websiteUrl,
+    publishedValues: templateData.publishedValues,
+    fieldSources: templateData.fieldSources,
+  });
   const publishedPenduduk = readPublishedNumber(publishedValues, "jumlahPenduduk");
   const publishedTahun = readPublishedNumber(publishedValues, "tahunData");
   const publishedTotalAnggaran = readPublishedNumber(publishedValues, "totalAnggaran");
@@ -141,26 +134,8 @@ export default async function DesaDetailPage({ params }: Props) {
   // APBDes totalAnggaran but the closest real budget figure we have).
   const publishedDanaDesa = readPublishedNumber(publishedValues, "danaDesa");
 
-  // Real sources from DataDesa provenance (every published field carries a cited
-  // source: DJPK, OSM, OpenSID, etc.). The legacy DataSource table is empty, which
-  // made the detail page show "0 sumber" while displaying sourced data. Surface the
-  // real provenance so the Sumber section reflects what's actually cited.
-  const realSumber = (() => {
-    const seen = new Set<string>();
-    const out: { nama: string; status: "imported"; perluReview: boolean }[] = [];
-    for (const s of templateData.sourceSummaries) {
-      const label = s.sourceLabel?.trim();
-      if (!label || seen.has(label)) continue;
-      seen.add(label);
-      out.push({ nama: label, status: "imported", perluReview: false });
-    }
-    return out;
-  })();
-
   const desaView = {
     ...desa,
-    sumber: realSumber.length > 0 ? realSumber : desa.sumber,
-    jumlahSumber: realSumber.length > 0 ? realSumber.length : desa.jumlahSumber,
     kecamatan: readPublishedString(publishedValues, "kecamatan") ?? desa.kecamatan,
     kabupaten: readPublishedString(publishedValues, "kabupaten") ?? desa.kabupaten,
     provinsi: readPublishedString(publishedValues, "provinsi") ?? desa.provinsi,
@@ -175,24 +150,21 @@ export default async function DesaDetailPage({ params }: Props) {
     riwayat: toPublishedRiwayatArray(publishedValues.riwayatAPBDes),
     penduduk: publishedPenduduk ?? desa.penduduk,
     tahun: publishedTahun ?? desa.tahun,
-    // Use APBDes totalAnggaran if published; fall back to danaDesa pagu from
-    // DJPK when APBDes data isn't available. The pagu is real but only the
-    // central-government share — ADD/PADes/bantuan will show as 0 (unknown).
-    totalAnggaran: publishedTotalAnggaran ?? (desa.totalAnggaran > 0 ? desa.totalAnggaran : (publishedDanaDesa ?? 0)),
+    // Dana Desa is only the central-government share, so it never stands in for the
+    // APBDes total. The other income sources are unknown, not zero, and are not shown.
+    totalAnggaran: publishedTotalAnggaran ?? desa.totalAnggaran,
     terealisasi: publishedTerealisasi ?? desa.terealisasi,
-    pendapatan: publishedTotalAnggaran ?? desa.totalAnggaran
-      ? undefined  // keep existing pendapatan from APBDes if available
-      : publishedDanaDesa
-        ? { danaDesa: publishedDanaDesa, add: 0, pades: 0, bantuanKeuangan: 0 }
-        : undefined,
+    pendapatan: publishedDanaDesa
+      ? { danaDesa: publishedDanaDesa, add: 0, pades: 0, bantuanKeuangan: 0 }
+      : undefined,
   };
+  const realisasi = publishedTerealisasi ?? (desa.terealisasi > 0 ? desa.terealisasi : null);
 
   desaView.persentaseSerapan =
-    publishedPersentaseSerapan !== null
-      ? publishedPersentaseSerapan
-      : desaView.totalAnggaran > 0
-        ? Math.round((desaView.terealisasi / desaView.totalAnggaran) * 100)
-        : desa.persentaseSerapan;
+    publishedPersentaseSerapan ??
+    (desaView.totalAnggaran > 0
+      ? Math.round((desaView.terealisasi / desaView.totalAnggaran) * 100)
+      : desa.persentaseSerapan);
 
   // Only a published score is shown; there is no estimate when none exists.
   desaView.skorTransparansi = readPublishedNumber(publishedValues, "skorTransparansiTotal") !== null
@@ -201,15 +173,10 @@ export default async function DesaDetailPage({ params }: Props) {
 
   const visibleComponents = runtimeManifest.visibleComponents;
 
-  // Real coordinates from DataDesa (for map chapter + source attribution)
+  // Real coordinates from DataDesa (for the map)
   const realLat = readPublishedNumber(publishedValues, "geoLat");
   const realLng = readPublishedNumber(publishedValues, "geoLng");
   const geoIsReal = realLat !== null && realLng !== null;
-
-  // Names only the sources recorded with the published data of this desa.
-  const derivedSourceNote = realSumber.length > 0
-    ? { label: realSumber.map((source) => source.nama).join(" · "), mock: false }
-    : undefined;
 
   const visibleSlots = getOrderedVisibleSlots(visibleComponents);
   const renderPlan = buildPublicDetailRenderPlan(visibleComponents);
@@ -251,129 +218,99 @@ export default async function DesaDetailPage({ params }: Props) {
     ) as Array<readonly [string, ReactNode]>,
   );
 
-  // Per-slot chapter visibility + renderer (template-driven)
-  const slotEnabled: Partial<Record<PublicDetailSlotKey, boolean>> = {
-    first_view: showFirstView,
-    sumber_dokumen: showSourceSection,
-    transparansi: showTransparansiSection || showPerangkatSection,
-    ringkasan_anggaran: showBudgetSummary,
-    kinerja_anggaran: showKinerjaSection,
-    kelengkapan_desa: showProfilSection,
-    panduan_warga: showPanduanSection,
-    suara_warga: showSuaraSection,
+  // Sections follow the order and visibility the admin set in the template. A section
+  // without data is left out here and named once in the "help complete" card instead.
+  const sections: { id: string; label: string; node: ReactNode }[] = [];
+  const addSection = (id: string, label: string, node: ReactNode) => sections.push({ id, label, node });
+  const perangkat = desaView.perangkat ?? [];
+  const idm = {
+    total: readPublishedNumber(publishedValues, "idmScore"),
+    sosial: readPublishedNumber(publishedValues, "idmIks"),
+    ekonomi: readPublishedNumber(publishedValues, "idmIke"),
+    lingkungan: readPublishedNumber(publishedValues, "idmIkl"),
   };
 
-  const enabledChapterCount = renderPlan.reduce((n, item) => {
-    if (item.kind === "legacy_slot") return n + (slotEnabled[item.slot] ? 1 : 0);
-    return n + (registryNodesByKey.has(item.componentKey) ? 1 : 0);
-  }, 0) + (geoIsReal ? 1 : 0);
+  const topografi = readPublishedString(publishedValues, "topografi");
 
-  const renderSlotChapter = (slot: PublicDetailSlotKey, no: string): ReactNode => {
+  const addSlot = (slot: PublicDetailSlotKey) => {
     switch (slot) {
-      case "first_view":
-        return (
-          <ChIdentity
-            desa={desaView}
-            chapterNo={no}
-            totalChapters={enabledChapterCount}
-            sourceNote={derivedSourceNote}
-          />
-        );
-      case "sumber_dokumen":
-        return <ChSumber desa={desaView} chapterNo={no} sourceNote={derivedSourceNote} />;
       case "transparansi":
-        return <ChTransparansi desa={desaView} chapterNo={no} sourceNote={derivedSourceNote} />;
+        if (showTransparansiSection && desaView.skorTransparansi) {
+          addSection("keterbukaan", "Keterbukaan", <ChTransparansi id="keterbukaan" desa={desaView} />);
+        }
+        if (showPerangkatSection && perangkat.length > 0) {
+          addSection("perangkat", "Perangkat", <ChPerangkat id="perangkat" desa={desaView} />);
+        }
+        break;
+      case "sumber_dokumen":
+        if (showSourceSection && (fieldSources.length > 0 || desaView.dokumen?.some((doc) => doc.tersedia))) {
+          addSection("sumber", "Sumber", <ChSumber id="sumber" desa={desaView} fieldSources={fieldSources} />);
+        }
+        break;
       case "ringkasan_anggaran":
-        return <ChAnggaran desa={desaView} chapterNo={no} sourceNote={derivedSourceNote} />;
+        if (showBudgetSummary && (publishedDanaDesa || desaView.totalAnggaran > 0)) {
+          addSection(
+            "anggaran",
+            "Anggaran",
+            <ChAnggaran id="anggaran" desa={desaView} danaDesa={publishedDanaDesa} realisasi={realisasi} />,
+          );
+        }
+        break;
       case "kinerja_anggaran":
-        return <ChKinerja desa={desaView} chapterNo={no} sourceNote={derivedSourceNote} />;
+        if (showKinerjaSection && hasKinerja(desaView)) {
+          addSection("pemakaian", "Pemakaian", <ChKinerja id="pemakaian" desa={desaView} />);
+        }
+        break;
       case "kelengkapan_desa":
-        return <ChIsiDesa desa={desaView} chapterNo={no} sourceNote={derivedSourceNote} />;
+        if (showProfilSection && hasProfil(desaView, idm, topografi)) {
+          addSection(
+            "profil",
+            "Profil",
+            <ChIsiDesa
+              id="profil"
+              desa={desaView}
+              idm={idm}
+              topografi={topografi}
+            />,
+          );
+        }
+        break;
       case "panduan_warga":
-        return <ChPanduan desa={desaView} chapterNo={no} sourceNote={derivedSourceNote} />;
+        if (showPanduanSection) addSection("panduan", "Panduan", <ChPanduan id="panduan" desa={desaView} />);
+        break;
       case "suara_warga":
-        return <ChSuara desa={desaView} chapterNo={no} voice={voiceSummary} sourceNote={derivedSourceNote} />;
-      default:
-        return null;
+        if (showSuaraSection) {
+          addSection("suara", "Suara warga", <ChSuara id="suara" desa={desaView} voice={voiceSummary} />);
+        }
+        break;
     }
   };
-
-  // Build ordered chapters from the render plan, numbering sequentially.
-  const chapters: ChapterRailItem[] = [];
-  const chapterNodes: ReactNode[] = [];
-  let chapterIndex = 0;
 
   for (const item of renderPlan) {
     if (item.kind === "legacy_slot") {
-      if (!slotEnabled[item.slot]) continue;
-
-      const no = String(chapterIndex).padStart(2, "0");
-      const node = renderSlotChapter(item.slot, no);
-      if (!node) continue;
-      chapters.push({ id: `ch-${no}`, label: `${no} · ${SLOT_RAIL_LABEL[item.slot]}` });
-      chapterNodes.push(<div key={`ch-${item.slot}`}>{node}</div>);
-      chapterIndex += 1;
-
-      // Insert map chapter right AFTER first_view (Kenalan) → chapter 01.
-      if (item.slot === "first_view" && geoIsReal) {
-        const petaNo = String(chapterIndex).padStart(2, "0");
-        chapters.push({ id: `ch-${petaNo}`, label: `${petaNo} · Peta` });
-        chapterNodes.push(
-          <div key="ch-peta">
-            <ChPeta
-              chapterNo={petaNo}
-              geo={{
-                lat: realLat!,
-                lng: realLng!,
-                topografi: `${desaView.kecamatan}, ${desaView.kabupaten}`,
-                poi: [{ label: `${desaView.nama} (pusat desa)`, jenis: "kantor" as const, lat: realLat!, lng: realLng! }],
-              }}
-              namaDesa={desaView.nama}
-              coordSourceLabel="OpenStreetMap"
-            />
-          </div>,
-        );
-        chapterIndex += 1;
-      }
-    } else {
-      const section = registryNodesByKey.get(item.componentKey);
-      if (!section) continue;
-      const no = String(chapterIndex).padStart(2, "0");
-      chapters.push({ id: `ch-${no}`, label: `${no} · ${item.componentKey}` });
-      chapterNodes.push(
-        <section key={`reg-${item.componentKey}`} id={`ch-${no}`} className="chapter">
-          <div className="mx-auto max-w-[1080px] px-4 sm:px-6">{section}</div>
-        </section>,
-      );
-      chapterIndex += 1;
+      addSlot(item.slot);
+      continue;
     }
+    const section = registryNodesByKey.get(item.componentKey);
+    if (!section) continue;
+    const component = visibleComponents.find((entry) => entry.componentKey === item.componentKey);
+    addSection(
+      item.componentKey,
+      component?.navLabel ?? item.componentKey,
+      <div id={item.componentKey} className="lux-card scroll-mt-36 p-4 sm:p-6">{section}</div>,
+    );
   }
 
-  // Public "help complete the data" contribution form — appended as the final
-  // chapter. Lists which dimensions are still missing so visitors know what helps.
-  const missingDimensions: string[] = [];
-  if (!geoIsReal) missingDimensions.push("Koordinat/peta");
-  if (publishedPenduduk === null && !(desaView.penduduk > 0)) missingDimensions.push("Jumlah penduduk");
-  if (readPublishedNumber(publishedValues, "luasWilayah") === null) missingDimensions.push("Luas wilayah");
-  if (readPublishedString(publishedValues, "kepalaDesa") === null) missingDimensions.push("Kepala desa");
-  if ((desaView.dokumen?.length ?? 0) === 0) missingDimensions.push("Dokumen publik");
-  if ((desaView.apbdes?.length ?? 0) === 0) missingDimensions.push("Rincian APBDes");
-
-  chapters.push({ id: "ch-contribute", label: "★ Bantu Lengkapi" });
-  chapterNodes.push(
-    <section key="ch-contribute" id="ch-contribute" className="chapter">
-      <div className="mx-auto max-w-[1080px] px-4 sm:px-6">
-        <PublicContributeForm
-          desaId={desaView.prismaId ?? desaView.id}
-          desaNama={desaView.nama}
-          missing={missingDimensions}
-          accept={getAcceptedFileInputValue()}
-          formatLabels={getAllowedFormatLabels()}
-          maxFileMb={Math.round(getMaxFileSizeBytes() / (1024 * 1024))}
-        />
-      </div>
-    </section>,
-  );
+  const missing = [
+    !geoIsReal && "Lokasi di peta",
+    !(desaView.penduduk > 0) && "Jumlah penduduk",
+    readPublishedNumber(publishedValues, "luasWilayah") === null && "Luas wilayah",
+    perangkat.length === 0 && "Kepala desa dan perangkat",
+    !publishedDanaDesa && "Dana Desa",
+    !(desaView.totalAnggaran > 0) && "Total anggaran (APBDes)",
+    realisasi === null && "Pemakaian anggaran",
+    !desaView.dokumen?.some((doc) => doc.tersedia) && "Dokumen publik",
+  ].filter((label): label is string => Boolean(label));
 
   const pageUrl = `${BASE_URL}/desa/${desaView.id}`;
   const jsonLd = {
@@ -397,36 +334,67 @@ export default async function DesaDetailPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
-      {/* Breadcrumb — positioned above the chapter rail so users always know their context */}
-      <nav aria-label="Breadcrumb" className="mx-auto max-w-[1080px] px-4 sm:px-6 pt-4 pb-1">
-        <ol className="flex flex-wrap items-center gap-1 text-xs text-slate-400">
-          <li>
-            <Link href="/" className="hover:text-indigo-600 transition-colors">Beranda</Link>
-          </li>
-          <li aria-hidden className="select-none">›</li>
-          <li>
-            <Link href="/desa" className="hover:text-indigo-600 transition-colors">Desa</Link>
-          </li>
-          <li aria-hidden className="hidden sm:list-item select-none">›</li>
-          <li className="hidden sm:list-item">
-            <Link href={`/desa?kabupaten=${encodeURIComponent(desaView.kabupaten)}`} className="hover:text-indigo-600 transition-colors">
-              {desaView.kabupaten}
-            </Link>
-          </li>
-          <li aria-hidden className="select-none">›</li>
-          <li className="font-medium text-slate-700 truncate max-w-[180px]" aria-current="page">
-            {desaView.nama}
-          </li>
-        </ol>
-      </nav>
-      <ShareBar
-        desaNama={desaView.nama}
-        kabupaten={desaView.kabupaten}
-        provinsi={desaView.provinsi}
-      />
-      <DetailV2Shell chapters={chapters}>
-        {chapterNodes}
-      </DetailV2Shell>
+      <div className="mx-auto max-w-5xl space-y-4 px-4 py-5 sm:space-y-5 sm:px-6">
+        <div className="flex items-center justify-between gap-3">
+          <nav aria-label="Breadcrumb" className="min-w-0">
+            <ol className="flex items-center gap-1.5 text-sm text-ink-3">
+              <li className="hidden sm:block">
+                <Link href="/" prefetch={false} className="hover:text-brand-600">Beranda</Link>
+              </li>
+              <li aria-hidden className="hidden sm:block">›</li>
+              <li>
+                <Link href="/desa" prefetch={false} className="inline-flex min-h-11 items-center hover:text-brand-600">
+                  <span aria-hidden className="mr-1 sm:hidden">‹</span>
+                  <span className="sm:hidden">Semua desa</span>
+                  <span className="hidden sm:inline">Desa</span>
+                </Link>
+              </li>
+              <li aria-hidden className="hidden sm:block">›</li>
+              <li aria-current="page" className="hidden truncate text-ink-1 sm:block">{desaView.nama}</li>
+            </ol>
+          </nav>
+          <ShareBar desaNama={desaView.nama} kabupaten={desaView.kabupaten} provinsi={desaView.provinsi} />
+        </div>
+
+        {showFirstView ? (
+          <ChIdentity
+            desa={desaView}
+            danaDesa={publishedDanaDesa}
+            website={isOwnWebsite(desa.nama, desa.websiteUrl) ? desa.websiteUrl : desaView.profil?.website}
+            geo={realLat !== null && realLng !== null ? { lat: realLat, lng: realLng } : null}
+          />
+        ) : null}
+
+        {sections.length > 1 ? (
+          <nav
+            aria-label="Bagian halaman"
+            className="glass no-scrollbar sticky top-[4.5rem] z-30 flex gap-1 overflow-x-auto rounded-full p-1"
+          >
+            {sections.map((section) => (
+              <a
+                key={section.id}
+                href={`#${section.id}`}
+                className="flex min-h-10 flex-shrink-0 items-center rounded-full px-3.5 text-sm font-medium text-ink-2 transition-colors hover:bg-brand-50 hover:text-brand-700"
+              >
+                {section.label}
+              </a>
+            ))}
+          </nav>
+        ) : null}
+
+        {sections.map((section) => (
+          <Fragment key={section.id}>{section.node}</Fragment>
+        ))}
+
+        <PublicContributeForm
+          desaId={desaDbId}
+          desaNama={desaView.nama}
+          missing={missing}
+          accept={getAcceptedFileInputValue()}
+          formatLabels={getAllowedFormatLabels()}
+          maxFileMb={Math.round(getMaxFileSizeBytes() / (1024 * 1024))}
+        />
+      </div>
     </>
   );
 }

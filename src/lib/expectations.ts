@@ -76,21 +76,26 @@ export function getExpectations(desa: Desa): DesaExpectation {
 
   // ── WAJIB (berdasarkan regulasi) ─────────────────────────────────────────
 
-  const kk = bltKK(desa);
-  items.push({
-    label:  "BLT (Bantuan Langsung Tunai)",
-    detail: `Sekitar ${kk} keluarga miskin di desa ini seharusnya mendapat Rp 300.000 per bulan — ini diwajibkan regulasi, bukan kebijaksanaan kepala desa.`,
-    status: "wajib",
-    nilai:  `±${kk} KK`,
-  });
+  // Estimates need a real budget or population; without one they would be invented.
+  if ((desa.pendapatan?.danaDesa ?? desa.totalAnggaran) > 0) {
+    const kk = bltKK(desa);
+    items.push({
+      label:  "BLT (Bantuan Langsung Tunai)",
+      detail: `Jika 20% Dana Desa dipakai untuk BLT Rp 300.000 per bulan, sekitar ${kk} keluarga bisa terbantu. Tanyakan jumlah penerima dan daftarnya ke desa.`,
+      status: "wajib",
+      nilai:  `Perkiraan ${kk} KK`,
+    });
+  }
 
-  const [posMin, posMax] = posyanduCount(desa);
-  items.push({
-    label:  "Posyandu Aktif Setiap Bulan",
-    detail: `Dengan ${desa.penduduk.toLocaleString("id-ID")} jiwa, idealnya ada ${posMin}–${posMax} posyandu aktif — melayani ibu hamil, balita, dan lansia tanpa biaya.`,
-    status: "wajib",
-    nilai:  `${posMin}–${posMax} unit`,
-  });
+  if (desa.penduduk > 0) {
+    const [posMin, posMax] = posyanduCount(desa);
+    items.push({
+      label:  "Posyandu Aktif Setiap Bulan",
+      detail: `Dengan ${desa.penduduk.toLocaleString("id-ID")} jiwa, idealnya ada ${posMin}–${posMax} posyandu aktif — melayani ibu hamil, balita, dan lansia tanpa biaya.`,
+      status: "wajib",
+      nilai:  `Perkiraan ${posMin}–${posMax} unit`,
+    });
+  }
 
   items.push({
     label:  "APBDes Bisa Diakses Publik",

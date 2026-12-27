@@ -8,6 +8,14 @@ export function formatRupiah(value: number): string {
   return `Rp ${value.toLocaleString("id-ID")}`;
 }
 
+/** "Rp 1,47 miliar" — for reading, where "M" could be taken for million. */
+export function formatRupiahReadable(value: number): string {
+  const short = (amount: number) => amount.toLocaleString("id-ID", { maximumFractionDigits: 2 });
+  if (value >= 1_000_000_000) return `Rp ${short(value / 1_000_000_000)} miliar`;
+  if (value >= 1_000_000) return `Rp ${short(Math.round(value / 100_000) / 10)} juta`;
+  return `Rp ${value.toLocaleString("id-ID")}`;
+}
+
 export function formatRupiahFull(value: number): string {
   return `Rp ${value.toLocaleString("id-ID")}`;
 }

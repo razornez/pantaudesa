@@ -1,204 +1,94 @@
-import {
-  Users2,
-  Globe2,
-  FileText,
-  Layers3,
-  Ruler,
-  MapPin,
-  Home,
-  Network,
-  Briefcase,
-  Sprout,
-  Leaf,
-  Trees,
-  Phone,
-  Mail,
-} from "lucide-react";
+import { Globe2, Mail, MapPin, Phone } from "lucide-react";
 import type { Desa } from "@/lib/types";
-import { SourceFooter, type SourceNote } from "./ChapterPanel";
+import { formatRupiahReadable } from "@/lib/utils";
+import DesaMap from "./DesaMap";
 
-const TILE_BORDER = { boxShadow: "inset 0 0 0 1px rgb(15 23 42 / 0.12)" } as const;
+const number = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 2 });
 
 export default function ChIdentity({
   desa,
-  chapterNo,
-  totalChapters,
-  sourceNote,
+  danaDesa,
+  website,
+  geo,
 }: {
   desa: Desa;
-  chapterNo: string;
-  totalChapters: number;
-  sourceNote?: SourceNote;
+  danaDesa: number | null;
+  website: string | null | undefined;
+  geo: { lat: number; lng: number } | null;
 }) {
   const profil = desa.profil;
-  const totalDocs = desa.jumlahDokumenPendukung ?? desa.dokumen?.length ?? 0;
-  const hasSource =
-    (desa.jumlahSumber ?? 0) > 0 || (desa.sumber?.length ?? 0) > 0 || Boolean(profil?.website);
 
-  // Primary overview tiles (counters where numeric)
-  const overviewTiles = [
-    { tile: "tile-brand", chip: "ichip-brand", icon: Users2, label: "Penduduk", value: desa.penduduk, counter: true, suffix: " jiwa" },
-    { tile: "tile-teal", chip: "ichip-teal", icon: Globe2, label: "Sumber", value: desa.jumlahSumber ?? 0, counter: true, suffix: " sumber" },
-    { tile: "tile-sky", chip: "ichip-sky", icon: FileText, label: "Dokumen", value: totalDocs, counter: true, suffix: " dokumen" },
-    { tile: "tile-violet", chip: "ichip-violet", icon: Layers3, label: "Kategori", text: desa.kategori },
-  ];
+  // Only facts we have. A missing number is left out, never shown as 0.
+  const facts = [
+    desa.penduduk > 0 && { label: "Penduduk", value: number(desa.penduduk), unit: "jiwa" },
+    profil && profil.jumlahKk > 0 && { label: "Keluarga", value: number(profil.jumlahKk), unit: "KK" },
+    profil && profil.luasWilayah > 0 && { label: "Luas wilayah", value: number(profil.luasWilayah), unit: "km²" },
+    danaDesa && { label: `Dana Desa ${desa.tahun}`, value: formatRupiahReadable(danaDesa), unit: "" },
+  ].filter((fact) => Boolean(fact)) as { label: string; value: string; unit: string }[];
 
-  // Geography tiles (from profil)
-  const geoTiles = profil
-    ? [
-        { tile: "tile-amber", chip: "ichip-amber", icon: Ruler, label: "Luas wilayah", text: `${profil.luasWilayah} km²` },
-        { tile: "tile-good", chip: "ichip-good", icon: MapPin, label: "Dusun", text: `${profil.jumlahDusun} dusun` },
-        { tile: "tile-brand", chip: "ichip-brand", icon: Network, label: "RT / RW", text: `${profil.jumlahRt} RT / ${profil.jumlahRw} RW` },
-        { tile: "tile-teal", chip: "ichip-teal", icon: Home, label: "KK", text: `${profil.jumlahKk.toLocaleString("id-ID")} KK` },
-      ]
-    : [];
-
-  // Livelihood / potential notes
-  const notes = profil
-    ? [
-        { icon: Briefcase, label: "Mata pencaharian", value: profil.mataPencaharian },
-        { icon: Sprout, label: "Potensi unggulan", value: profil.potensiUnggulan },
-        ...(profil.luasSawah ? [{ icon: Leaf, label: "Luas sawah", value: `${profil.luasSawah} ha` }] : []),
-        ...(profil.luasHutan ? [{ icon: Trees, label: "Luas hutan/kebun", value: `${profil.luasHutan} ha` }] : []),
-      ]
-    : [];
-
-  const contacts: { href: string; icon: typeof Globe2; label: string; external: boolean }[] = [];
-  if (profil?.website) contacts.push({ href: profil.website, icon: Globe2, label: "Web Profil Desa", external: true });
-  if (profil?.telepon) contacts.push({ href: `tel:${profil.telepon}`, icon: Phone, label: profil.telepon, external: false });
-  if (profil?.email) contacts.push({ href: `mailto:${profil.email}`, icon: Mail, label: profil.email, external: false });
+  const contacts = [
+    website && /^https?:\/\//i.test(website) && { href: website, icon: Globe2, label: "Situs desa" },
+    profil?.telepon && { href: `tel:${profil.telepon}`, icon: Phone, label: profil.telepon },
+    profil?.email && { href: `mailto:${profil.email}`, icon: Mail, label: profil.email },
+  ].filter(Boolean) as { href: string; icon: typeof Globe2; label: string }[];
 
   return (
-    <section id={`ch-${chapterNo}`} className="chapter">
-      <div className="mx-auto max-w-[1080px] px-4 sm:px-6">
-        <div className="panel reveal reveal-1 p-5 sm:p-7 lg:p-9">
-          <div className="panel-strip" style={{ background: "linear-gradient(90deg,#4F46E5,#10B981,#F59E0B)" }} />
-          <div className="ribbon">
-            <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: "var(--color-good-500)" }} aria-hidden />
-            BAB {chapterNo} · KENALAN
-          </div>
+    <header className={`lux-card grid overflow-hidden ${geo ? "lg:grid-cols-[1.4fr_1fr]" : ""}`}>
+      <div className="p-4 sm:p-7">
+        <h1 className="display text-[1.75rem] font-semibold leading-tight text-ink-1 sm:text-4xl">{desa.nama}</h1>
+        <p className="mt-1.5 flex items-start gap-1.5 text-sm text-ink-3 sm:text-[15px]">
+          <MapPin size={16} className="mt-0.5 flex-shrink-0 text-ink-4" aria-hidden />
+          {desa.kecamatan}, {desa.kabupaten}, {desa.provinsi}
+        </p>
 
-          <div className="reveal reveal-2 mt-4 flex flex-wrap items-center gap-2">
-            <span className="chapter-tag ch-tag-blue uppercase">DESA {desa.nama}</span>
-            {hasSource ? (
-              <span className="cpill cpill-good">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-good-500" aria-hidden />
-                Sumber ditemukan
-              </span>
-            ) : null}
-          </div>
-
-          <h1 className="huge display reveal reveal-3 mt-5 text-ink-1">{desa.nama}.</h1>
-          <p className="reveal reveal-3 mt-3 text-[13.5px] text-ink-3">
-            {desa.kecamatan}, {desa.kabupaten}, {desa.provinsi}
-          </p>
-
-          <p className="reveal reveal-3 mt-4 max-w-2xl text-[13.5px] leading-relaxed text-ink-3">
-            Baca informasi publik {desa.nama} dengan status sumber yang jelas. PantauDesa membantu
-            warga melihat sumber dan dokumen yang tersedia sebelum membuat kesimpulan.{" "}
-            <span className="italic text-ink-2">Ini halamannya.</span>
-          </p>
-
-          {desa.terakhirDiperbaruiLabel ? (
-            <p className="reveal reveal-3 mt-3 text-[11.5px] text-ink-4">{desa.terakhirDiperbaruiLabel}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          {desa.kategori ? (
+            <span className="pill-info rounded-full px-3 py-1 font-medium">Desa {titleCase(desa.kategori)}</span>
           ) : null}
-
-          {/* Overview tiles */}
-          <div className="reveal reveal-4 mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {overviewTiles.map((t) => {
-              const Icon = t.icon;
-              return (
-                <div key={t.label} className={`tile ${t.tile} hover-lift`} style={TILE_BORDER}>
-                  <div className={`ichip ${t.chip} mb-3`}>
-                    <Icon size={16} aria-hidden />
-                  </div>
-                  {t.counter ? (
-                    <p
-                      className="num display text-[22px] font-semibold leading-none text-ink-1"
-                      data-counter
-                      data-target={t.value}
-                      data-suffix={t.suffix}
-                    >
-                      0{t.suffix}
-                    </p>
-                  ) : (
-                    <p className="text-[15px] font-semibold leading-tight text-ink-1">{t.text}</p>
-                  )}
-                  <p className="mt-1.5 text-[11px] uppercase tracking-wider text-ink-4">{t.label}</p>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Geography tiles */}
-          {geoTiles.length > 0 ? (
-            <div className="reveal reveal-5 mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {geoTiles.map((t) => {
-                const Icon = t.icon;
-                return (
-                  <div key={t.label} className={`tile ${t.tile}`} style={TILE_BORDER}>
-                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-ink-4">
-                      <Icon size={12} aria-hidden />
-                      {t.label}
-                    </div>
-                    <p className="num mt-1.5 text-[15px] font-semibold text-ink-1">{t.text}</p>
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {/* Livelihood / potential notes */}
-          {notes.length > 0 ? (
-            <div className="reveal reveal-5 mt-3 grid gap-3 sm:grid-cols-2">
-              {notes.map((n) => {
-                const Icon = n.icon;
-                return (
-                  <div key={`${n.label}-${n.value}`} className="tile tile-brand" style={TILE_BORDER}>
-                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-ink-4">
-                      <Icon size={12} aria-hidden />
-                      {n.label}
-                    </div>
-                    <p className="mt-1 text-[12.5px] font-medium leading-relaxed text-ink-2">{n.value}</p>
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {/* Contact chips */}
-          {contacts.length > 0 ? (
-            <div className="reveal reveal-6 mt-4 flex flex-wrap gap-2">
-              {contacts.map((c) => {
-                const Icon = c.icon;
-                return (
-                  <a
-                    key={`${c.label}-${c.href}`}
-                    href={c.href}
-                    target={c.external ? "_blank" : undefined}
-                    rel={c.external ? "noopener noreferrer" : undefined}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-2 ring-hair transition-colors hover:bg-brand-50 hover:text-brand-700"
-                  >
-                    <Icon size={12} aria-hidden />
-                    {c.label}
-                  </a>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {/* Scroll hint — hairline tipis */}
-          <div className="reveal reveal-6 mt-8 flex items-center gap-3 border-t border-[color:var(--color-hair)] pt-5">
-            <span className="eyebrow">Scroll</span>
-            <span className="h-px w-10 bg-[color:var(--color-hair)]" aria-hidden />
-            <span className="text-[12px] italic text-ink-3">
-              <span className="num">{totalChapters}</span> bab pendek · pelan-pelan ya
-            </span>
-          </div>
-
-          {sourceNote ? <SourceFooter note={sourceNote} /> : null}
+          {desa.terakhirDiperbaruiLabel ? <span className="text-ink-3">{desa.terakhirDiperbaruiLabel}</span> : null}
         </div>
+
+        {facts.length > 0 ? (
+          <dl className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-3">
+            {facts.map((fact) => (
+              <div key={fact.label} className="flex flex-col-reverse justify-end rounded-2xl bg-brand-50 px-3.5 py-3 sm:px-4">
+                <dt className="mt-0.5 text-xs text-ink-3">{fact.label}</dt>
+                <dd className="num text-lg font-semibold leading-snug text-ink-1 sm:text-xl">
+                  {fact.value}
+                  {fact.unit ? <span className="ml-1 text-sm font-normal text-ink-3">{fact.unit}</span> : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="mt-5 rounded-2xl bg-brand-50 px-4 py-3 text-sm leading-relaxed text-ink-2">
+            Data angka untuk desa ini belum tersedia. Kamu bisa membantu melengkapinya di bagian bawah halaman.
+          </p>
+        )}
+
+        {contacts.length > 0 ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {contacts.map(({ href, icon: Icon, label }) => (
+              <a
+                key={href}
+                href={href}
+                {...(href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                className="btn-lux btn-lux-ghost max-w-full text-sm"
+              >
+                <Icon size={15} className="flex-shrink-0" aria-hidden />
+                <span className="truncate">{label}</span>
+              </a>
+            ))}
+          </div>
+        ) : null}
       </div>
-    </section>
+
+      {geo ? <DesaMap lat={geo.lat} lng={geo.lng} nama={desa.nama} /> : null}
+    </header>
   );
+}
+
+/** "SANGAT TERTINGGAL" → "Sangat Tertinggal" */
+function titleCase(value: string) {
+  return value.toLowerCase().replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
 }
