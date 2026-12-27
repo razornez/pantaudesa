@@ -6,6 +6,7 @@ import { generateRawToken, hashToken, tokenExpiresAt, WEBSITE_TOKEN_TTL_MS } fro
 import { makeWebsiteTokenPayload } from "@/lib/admin-claim/website-token";
 import { writeAuditEvent } from "@/lib/admin-claim/audit";
 import { AUDIT_EVENT } from "@/lib/admin-claim/audit-events";
+import { CLAIM_NOT_PENDING_MESSAGE, CLEARED_CLAIM_PROOF } from "@/lib/admin-claim/status";
 
 export async function POST(req: NextRequest) {
   try {
@@ -56,15 +57,19 @@ export async function POST(req: NextRequest) {
     const tokenHash = hashToken(rawToken);
     const expiresAt = tokenExpiresAt(WEBSITE_TOKEN_TTL_MS);
 
-    await db.desaAdminClaim.update({
-      where: { id: claimId },
+    const saved = await db.desaAdminClaim.updateMany({
+      where: { id: claimId, status: "PENDING" },
       data: {
+        ...CLEARED_CLAIM_PROOF,
         websiteUrl,
         tokenHash,
         tokenExpiresAt: expiresAt,
         method: "WEBSITE_TOKEN",
       },
     });
+    if (saved.count === 0) {
+      return NextResponse.json({ error: CLAIM_NOT_PENDING_MESSAGE }, { status: 409 });
+    }
 
     await writeAuditEvent({
       eventType: AUDIT_EVENT.WEBSITE_TOKEN_GENERATED,
@@ -84,7 +89,7 @@ export async function POST(req: NextRequest) {
       // Raw token shown once — instruct user to place on website
       rawToken,
       tokenPayload: makeWebsiteTokenPayload(rawToken),
-      instruction: `Tambahkan teks berikut ke halaman utama website desa sebagai meta tag atau konten tersembunyi: <meta name="pantaudesa-verification" content="${rawToken}">`,
+      instruction: `Tambahkan teks berikut ke halaman utama website desa sebagai meta tag atau konten tersembunyi: <meta name="pantaudesa" content="${makeWebsiteTokenPayload(rawToken)}">`,
       expiresAt: expiresAt.toISOString(),
     });
   } catch (err) {

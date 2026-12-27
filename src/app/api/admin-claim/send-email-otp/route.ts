@@ -14,6 +14,7 @@ import {
 import { sendDesaEmailOtp } from "@/lib/email/admin-claim-email";
 import { writeAuditEvent } from "@/lib/admin-claim/audit";
 import { AUDIT_EVENT } from "@/lib/admin-claim/audit-events";
+import { CLAIM_NOT_PENDING_MESSAGE } from "@/lib/admin-claim/status";
 
 export async function POST(req: NextRequest) {
   try {
@@ -119,8 +120,9 @@ export async function POST(req: NextRequest) {
     const otp_hash = hashOtp(plainOtp);
     const expiresAt = otpExpiresAt(now.getTime());
 
-    await db.desaAdminClaim.update({
-      where: { id: claimId },
+    // officialEmail in the filter: the code must belong to the address it is sent to.
+    const saved = await db.desaAdminClaim.updateMany({
+      where: { id: claimId, status: "PENDING", officialEmail: claim.officialEmail },
       data: {
         otpHash: otp_hash,
         otpExpiresAt: expiresAt,
@@ -130,6 +132,9 @@ export async function POST(req: NextRequest) {
         method: "OFFICIAL_EMAIL",
       },
     });
+    if (saved.count === 0) {
+      return NextResponse.json({ error: CLAIM_NOT_PENDING_MESSAGE }, { status: 409 });
+    }
 
     const emailResult = await sendDesaEmailOtp({
       toEmail: claim.officialEmail,

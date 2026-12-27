@@ -1,157 +1,83 @@
-import { Globe2, Building2, FileText, ShieldCheck, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronDown, FileText } from "lucide-react";
+import type { PublishedFieldSource } from "@/lib/data/village-template-read";
 import type { Desa } from "@/lib/types";
-import ChapterPanel, { type SourceNote } from "./ChapterPanel";
+import DetailSection from "./DetailSection";
+
+const isWebUrl = (url: string | null | undefined): url is string => Boolean(url && /^https?:\/\//i.test(url));
+
+/** Stored labels that are codes rather than names. */
+const SOURCE_NAME: Record<string, string> = { OPENMETEO: "Open-Meteo", OPENSID: "Situs resmi desa (OpenSID)" };
 
 export default function ChSumber({
+  id,
   desa,
-  chapterNo,
-  sourceNote,
+  fieldSources,
 }: {
+  id: string;
   desa: Desa;
-  chapterNo: string;
-  sourceNote?: SourceNote;
+  fieldSources: PublishedFieldSource[];
 }) {
-  const docs = desa.dokumen ?? [];
-  const availableDocs = docs.filter((d) => d.tersedia);
-  const sourceNames = desa.sumber?.map((s) => s.nama).filter(Boolean) ?? [];
-  const needsReviewSource = desa.sumber?.some((s) => s.perluReview) ?? false;
-  const hasSource = sourceNames.length > 0 || Boolean(desa.profil?.website);
-  const primarySource = sourceNames[0] ?? desa.profil?.website;
-  const hasApbdes = availableDocs.some((d) => /apbdes/i.test(d.nama));
-  const hasRealisasi = availableDocs.some((d) => /realisasi/i.test(d.nama));
-
-  const cards = [
-    {
-      tile: "tile-brand",
-      chip: "ichip-brand",
-      icon: Globe2,
-      title: "Sumber utama",
-      pill: hasSource ? "cpill-good" : "cpill-ink",
-      status: hasSource ? "Ditemukan" : "Belum tercatat",
-      body: hasSource
-        ? `${primarySource} jadi rujukan awal. Belum berarti terverifikasi.`
-        : "Sumber publik belum tercatat untuk desa ini.",
-    },
-    {
-      tile: "tile-sky",
-      chip: "ichip-sky",
-      icon: Building2,
-      title: "Sumber lain",
-      pill: sourceNames.length > 1 ? "cpill-good" : "cpill-ink",
-      status: sourceNames.length > 1 ? `${sourceNames.length - 1} lainnya` : "Belum ada",
-      body:
-        sourceNames.length > 1
-          ? sourceNames.slice(1, 3).join("; ")
-          : `Belum ada sumber tambahan untuk ${desa.kecamatan}.`,
-    },
-    {
-      tile: "tile-good",
-      chip: "ichip-good",
-      icon: FileText,
-      title: "Dokumen APBDes/Realisasi",
-      pill: hasApbdes || hasRealisasi ? "cpill-good" : "cpill-ink",
-      status: hasApbdes || hasRealisasi ? "Ditemukan" : "Belum tercatat",
-      body:
-        hasApbdes && hasRealisasi
-          ? "APBDes dan realisasi ada sebagai referensi, bukan kesimpulan final."
-          : hasApbdes
-            ? "APBDes ada sebagai referensi. Realisasi masih perlu dicek."
-            : hasRealisasi
-              ? "Realisasi ada sebagai referensi. APBDes masih perlu dicek."
-              : "APBDes/Realisasi belum tercatat untuk desa ini.",
-    },
-    {
-      tile: "tile-warn",
-      chip: "ichip-warn",
-      icon: ShieldCheck,
-      title: "Status review",
-      pill: needsReviewSource ? "cpill-warn" : "cpill-ink",
-      status: needsReviewSource ? "Perlu review" : "Belum diverifikasi",
-      body: needsReviewSource
-        ? "Ada sumber/dokumen yang perlu dicek ulang sebelum jadi rujukan."
-        : "Bisa dibaca sebagai referensi, belum dinyatakan terverifikasi.",
-    },
-  ];
+  const docs = (desa.dokumen ?? []).filter((doc) => doc.tersedia);
+  const sources = new Map<string, { url: string | null; fields: string[] }>();
+  for (const { sourceLabel, sourceUrl, fieldLabel } of fieldSources) {
+    const name = SOURCE_NAME[sourceLabel] ?? sourceLabel;
+    const source = sources.get(name) ?? { url: null, fields: [] };
+    source.url ??= sourceUrl;
+    if (!source.fields.includes(fieldLabel)) source.fields.push(fieldLabel);
+    sources.set(name, source);
+  }
+  if (sources.size === 0 && docs.length === 0) return null;
 
   return (
-    <ChapterPanel
-      id={`ch-${chapterNo}`}
-      chapterNo={chapterNo}
-      ribbonLabel="SUMBER & DOKUMEN"
-      ribbonDot="var(--color-good-500)"
-      stripGradient="linear-gradient(90deg,#4F46E5,#0EA5E9,#10B981)"
-      blobStyle={{ width: 300, height: 300, bottom: -120, left: -80, background: "var(--color-sky-500)" }}
-      tagText="JEJAK SUMBER"
-      tagClass="ch-tag-sky"
-      sourceNote={sourceNote}
-      headline={
-        <>
-          Sumber dan dokumen yang <span className="underline-sweep">sudah terlihat</span> untuk
-          desa ini.
-        </>
-      }
+    <DetailSection
+      id={id}
+      title="Sumber data"
+      intro="Semua angka di halaman ini diambil dari sumber berikut. Pakai sebagai rujukan awal, dan cek ke kantor desa untuk kepastian."
     >
-      <div className="grid grid-cols-1 gap-3 reveal reveal-4 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((c) => {
-          const Icon = c.icon;
-          return (
-            <div key={c.title} className={`tile ${c.tile} hover-lift`}>
-              <div className="flex items-center justify-between gap-2">
-                <div className={`ichip ${c.chip}`}>
-                  <Icon size={15} aria-hidden />
-                </div>
-                <span className={`cpill ${c.pill}`}>{c.status}</span>
+      <details className="group -mb-2">
+        <summary className="flex min-h-11 list-none items-center justify-between gap-3 text-sm font-medium text-ink-1 [&::-webkit-details-marker]:hidden">
+          {[sources.size > 0 && `${sources.size} sumber`, docs.length > 0 && `${docs.length} dokumen`].filter(Boolean).join(" dan ")}
+          <ChevronDown size={18} className="flex-shrink-0 text-ink-4 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <ul className="divide-y divide-hair pb-2 pt-1">
+          {[...sources].map(([name, source]) => (
+            <li key={name} className="flex items-start justify-between gap-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-ink-1">{name}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-ink-3">{source.fields.join(", ")}</p>
               </div>
-              <p className="mt-3 text-[13px] font-medium leading-tight text-ink-1">{c.title}</p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-ink-3">{c.body}</p>
-            </div>
-          );
-        })}
-      </div>
-
-      {docs.length > 0 ? (
-        <div className="mt-3 overflow-hidden rounded-2xl bg-surface reveal reveal-5 ring-hair">
-          {docs.map((dok, i) => (
-            <div
-              key={i}
-              className={`flex items-center gap-3.5 border-t border-[color:var(--color-hair)] px-4 py-3 first:border-t-0 ${
-                dok.tersedia ? "" : "opacity-55"
-              }`}
-            >
-              <div
-                className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${
-                  dok.tersedia ? "bg-good-50 text-good-700" : "bg-black/[.05] text-ink-3"
-                }`}
-              >
-                <FileText size={13} aria-hidden />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-medium text-ink-1">{dok.nama}</p>
-                <p className="mt-0.5 line-clamp-1 text-[11px] text-ink-3">
-                  Sumber: {dok.sumber ?? "belum tersedia"} · {dok.jenis} · <span className="num">{dok.tahun}</span>
-                  {dok.terakhirDicekLabel ? ` · ${dok.terakhirDicekLabel}` : ""}
-                </p>
-              </div>
-              {dok.tersedia && dok.url ? (
-                <a
-                  href={dok.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-surface px-3 py-1.5 text-[11px] font-medium text-brand-600 ring-hair transition-colors hover:bg-brand-50"
-                  aria-label={`Buka dokumen ${dok.nama}`}
-                >
-                  Buka
-                  <ArrowUpRight size={11} aria-hidden />
-                </a>
-              ) : dok.tersedia ? (
-                <span className="flex-shrink-0 text-[10px] font-medium text-ink-3">Belum ada tautan</span>
-              ) : (
-                <span className="flex-shrink-0 text-[10px] font-medium text-watch-700">Belum ada</span>
-              )}
-            </div>
+              {isWebUrl(source.url) ? <OpenLink href={source.url} label={`Buka sumber ${name}`} /> : null}
+            </li>
           ))}
-        </div>
-      ) : null}
-    </ChapterPanel>
+          {docs.map((doc) => (
+            <li key={`${doc.nama}-${doc.tahun}`} className="flex items-start justify-between gap-4 py-3">
+              <div className="flex min-w-0 gap-2.5">
+                <FileText size={16} className="mt-0.5 flex-shrink-0 text-ink-4" aria-hidden />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-ink-1">{doc.nama}</p>
+                  <p className="num mt-0.5 text-xs text-ink-3">{doc.jenis} · {doc.tahun}</p>
+                </div>
+              </div>
+              {isWebUrl(doc.url) ? <OpenLink href={doc.url} label={`Buka dokumen ${doc.nama}`} /> : null}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </DetailSection>
+  );
+}
+
+function OpenLink({ href, label }: { href: string; label: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={label}
+      className="-my-2 inline-flex min-h-11 flex-shrink-0 items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700"
+    >
+      Buka
+      <ArrowUpRight size={14} aria-hidden />
+    </a>
   );
 }

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import DesaLink from "@/components/desa/DesaLink";
 import { ArrowUpDown } from "lucide-react";
 import { Desa, SortField, SortOrder } from "@/lib/types";
 import { formatRupiah } from "@/lib/utils";
@@ -51,13 +51,13 @@ export default function DesaTable({ desa, sortField, sortOrder, onSort }: Props)
             {desa.map((d) => (
               <tr key={d.id} className="group transition-colors hover:bg-slate-50">
                 <td className="px-4 py-3">
-                  <Link
+                  <DesaLink
                     href={`/desa/${d.id}`}
                     className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
                   >
                     <p className="font-semibold text-slate-800 transition-colors group-hover:text-indigo-600">{d.nama}</p>
                     <p className="text-xs leading-relaxed text-slate-500 md:hidden">{d.kabupaten}</p>
-                  </Link>
+                  </DesaLink>
                 </td>
                 <td className="hidden px-4 py-3 text-slate-500 md:table-cell">
                   <p className="text-xs">{d.kecamatan}</p>
@@ -86,12 +86,12 @@ export default function DesaTable({ desa, sortField, sortOrder, onSort }: Props)
                   </div>
                 </td>
                 <td className="px-4 py-3 text-center">
-                  <Link
+                  <DesaLink
                     href={`/desa/${d.id}`}
                     className="inline-flex min-h-[36px] items-center rounded-lg px-2 text-xs font-semibold text-indigo-500 transition-colors hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
                   >
                     Lihat Detail
-                  </Link>
+                  </DesaLink>
                 </td>
               </tr>
             ))}

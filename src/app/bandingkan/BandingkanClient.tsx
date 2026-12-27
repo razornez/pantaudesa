@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import Link from "next/link";
+import DesaLink from "@/components/desa/DesaLink";
 import {
   ArrowLeftRight, Search, X, TrendingUp, TrendingDown,
   Minus, MapPin, ChevronRight, BarChart3,
@@ -193,7 +193,7 @@ function CompRow({
 function DesaHeader({ desa, align }: { desa: Desa; align: "left" | "right" }) {
   const isLeft = align === "left";
   return (
-    <Link href={`/desa/${desa.id}`} className="group block">
+    <DesaLink href={`/desa/${desa.id}`} className="group block">
       <div className={`flex flex-col gap-1 ${isLeft ? "items-start" : "items-start sm:items-end"}`}>
         <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${completenessBadge(desa.completenessScore ?? 0).cls}`}>
           {completenessBadge(desa.completenessScore ?? 0).label}
@@ -209,7 +209,7 @@ function DesaHeader({ desa, align }: { desa: Desa; align: "left" | "right" }) {
           <span className="text-[10px] text-indigo-600 font-semibold">Lihat profil</span>
         </div>
       </div>
-    </Link>
+    </DesaLink>
   );
 }
 
@@ -403,18 +403,18 @@ export default function BandingkanClient({ desaList }: { desaList: Desa[] }) {
 
           {/* CTA ke profil masing-masing */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Link
+            <DesaLink
               href={`/desa/${desaA.id}`}
               className="flex items-center justify-center gap-1.5 bg-white border border-indigo-200 text-indigo-700 font-bold text-xs py-2.5 rounded-xl hover:bg-indigo-50 transition-colors"
             >
               Profil {desaA.nama.replace("Desa ", "")} <ChevronRight size={12} />
-            </Link>
-            <Link
+            </DesaLink>
+            <DesaLink
               href={`/desa/${desaB.id}`}
               className="flex items-center justify-center gap-1.5 bg-white border border-indigo-200 text-indigo-700 font-bold text-xs py-2.5 rounded-xl hover:bg-indigo-50 transition-colors"
             >
               Profil {desaB.nama.replace("Desa ", "")} <ChevronRight size={12} />
-            </Link>
+            </DesaLink>
           </div>
         </div>
       )}

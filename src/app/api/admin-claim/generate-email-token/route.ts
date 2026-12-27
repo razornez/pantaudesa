@@ -6,6 +6,7 @@ import { generateRawToken, hashToken, tokenExpiresAt, EMAIL_TOKEN_TTL_MS } from 
 import { sendAdminClaimMagicLink } from "@/lib/email/admin-claim-email";
 import { writeAuditEvent } from "@/lib/admin-claim/audit";
 import { AUDIT_EVENT } from "@/lib/admin-claim/audit-events";
+import { CLAIM_NOT_PENDING_MESSAGE, CLEARED_CLAIM_PROOF } from "@/lib/admin-claim/status";
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
     // Verify claim belongs to this user
     const claim = await db.desaAdminClaim.findUnique({
       where: { id: claimId },
-      select: { id: true, userId: true, desaId: true, status: true, desa: { select: { nama: true } } },
+      select: { id: true, userId: true, desaId: true, desa: { select: { nama: true } } },
     });
     if (!claim || claim.userId !== userId) {
       return NextResponse.json({ error: "Claim not found" }, { status: 404 });
@@ -48,15 +49,19 @@ export async function POST(req: NextRequest) {
     const tokenHash = hashToken(rawToken);
     const expiresAt = tokenExpiresAt(EMAIL_TOKEN_TTL_MS);
 
-    await db.desaAdminClaim.update({
-      where: { id: claimId },
+    const saved = await db.desaAdminClaim.updateMany({
+      where: { id: claimId, status: "PENDING" },
       data: {
+        ...CLEARED_CLAIM_PROOF,
         officialEmail,
         tokenHash,
         tokenExpiresAt: expiresAt,
         method: "OFFICIAL_EMAIL",
       },
     });
+    if (saved.count === 0) {
+      return NextResponse.json({ error: CLAIM_NOT_PENDING_MESSAGE }, { status: 409 });
+    }
 
     // Send email — report env missing honestly, don't fake success
     const emailResult = await sendAdminClaimMagicLink({

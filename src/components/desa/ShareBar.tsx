@@ -1,15 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Link2, Check } from "lucide-react";
-import {
-  WhatsappShareButton,
-  WhatsappIcon,
-  XShareButton,
-  XIcon,
-  FacebookShareButton,
-  FacebookIcon,
-} from "react-share";
+import { Check, Share2 } from "lucide-react";
 
 interface ShareBarProps {
   desaNama: string;
@@ -17,79 +9,64 @@ interface ShareBarProps {
   provinsi: string;
 }
 
-const ICON_SIZE = 32;
-const ICON_RADIUS = 6;
-
+/** Opens the share sheet of the device. Browsers without one get a small menu. */
 export default function ShareBar({ desaNama, kabupaten, provinsi }: ShareBarProps) {
+  const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const url = typeof window !== "undefined" ? window.location.href : "";
   const text = `Cek data desa ${desaNama}, ${kabupaten}, ${provinsi} di PantauDesa`;
 
-  const handleCopy = async () => {
+  const share = async () => {
+    if (!navigator.share) {
+      setOpen((value) => !value);
+      return;
+    }
     try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.share({ title: desaNama, text, url: window.location.href });
     } catch {
-      // no-op
+      // The visitor closed the share sheet.
     }
   };
 
+  const openTarget = (build: (url: string, text: string) => string) => {
+    window.open(build(encodeURIComponent(window.location.href), encodeURIComponent(text)), "_blank", "noopener");
+    setOpen(false);
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard is blocked; the address bar still has the link.
+    }
+  };
+
+  const item = "flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm text-ink-2 hover:bg-brand-50";
+
   return (
-    <div className="mx-auto max-w-[1080px] px-4 sm:px-6 py-2.5 border-b border-slate-100">
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-xs text-slate-400 mr-1">Bagikan:</span>
-
-        <WhatsappShareButton url={url} title={text}>
-          <div className="flex items-center gap-1.5 group">
-            <WhatsappIcon size={ICON_SIZE} borderRadius={ICON_RADIUS} />
-            <span className="hidden sm:inline text-xs text-slate-600 group-hover:text-slate-900 transition-colors">
-              WhatsApp
-            </span>
-          </div>
-        </WhatsappShareButton>
-
-        <XShareButton url={url} title={text}>
-          <div className="flex items-center gap-1.5 group">
-            <XIcon size={ICON_SIZE} borderRadius={ICON_RADIUS} />
-            <span className="hidden sm:inline text-xs text-slate-600 group-hover:text-slate-900 transition-colors">
-              X / Twitter
-            </span>
-          </div>
-        </XShareButton>
-
-        <FacebookShareButton url={url}>
-          <div className="flex items-center gap-1.5 group">
-            <FacebookIcon size={ICON_SIZE} borderRadius={ICON_RADIUS} />
-            <span className="hidden sm:inline text-xs text-slate-600 group-hover:text-slate-900 transition-colors">
-              Facebook
-            </span>
-          </div>
-        </FacebookShareButton>
-
-        <button
-          onClick={handleCopy}
-          className="flex items-center gap-1.5 group"
-          aria-label="Salin tautan"
-        >
-          <span
-            className={`w-8 h-8 rounded-[6px] flex items-center justify-center transition-colors ${
-              copied
-                ? "bg-emerald-500"
-                : "bg-slate-200 group-hover:bg-slate-300"
-            }`}
-          >
-            {copied ? (
-              <Check size={14} className="text-white" />
-            ) : (
-              <Link2 size={14} className="text-slate-600" />
-            )}
-          </span>
-          <span className="hidden sm:inline text-xs text-slate-600 group-hover:text-slate-900 transition-colors">
-            {copied ? "Tersalin!" : "Salin tautan"}
-          </span>
-        </button>
-      </div>
+    <div className="relative flex-shrink-0" onKeyDown={(event) => event.key === "Escape" && setOpen(false)}>
+      <button type="button" onClick={share} aria-expanded={open} className="btn-lux btn-lux-secondary">
+        <Share2 size={16} aria-hidden />
+        Bagikan
+      </button>
+      {open ? (
+        <div className="absolute right-0 top-full z-40 mt-2 w-48 rounded-2xl bg-white p-1.5 shadow-lux-2">
+          <button type="button" className={item} onClick={() => openTarget((url, body) => `https://wa.me/?text=${body}%20${url}`)}>
+            WhatsApp
+          </button>
+          <button type="button" className={item} onClick={() => openTarget((url) => `https://www.facebook.com/sharer/sharer.php?u=${url}`)}>
+            Facebook
+          </button>
+          <button type="button" className={item} onClick={() => openTarget((url, body) => `https://x.com/intent/post?text=${body}&url=${url}`)}>
+            X
+          </button>
+          <button type="button" className={item} onClick={copy}>
+            {copied ? <Check size={15} className="text-good-700" aria-hidden /> : null}
+            {copied ? "Tautan tersalin" : "Salin tautan"}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

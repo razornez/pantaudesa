@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { SITE_URL } from "@/lib/site-url";
 import { getDesaByIdOrSlugWithFallback } from "@/lib/data/desa-read";
 
 export const runtime = "nodejs";
@@ -69,7 +70,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           <span style={{ fontSize: 20, fontWeight: 700, color: "#e2e8f0", letterSpacing: "-0.01em" }}>
             Pantau<span style={{ color: "#818cf8" }}>Desa</span>
           </span>
-          <span style={{ fontSize: 14, color: "#475569", marginLeft: 8 }}>pantaudesa.id</span>
+          <span style={{ fontSize: 14, color: "#475569", marginLeft: 8 }}>{new URL(SITE_URL).host}</span>
         </div>
 
         {/* center: desa name */}

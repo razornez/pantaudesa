@@ -190,42 +190,35 @@ export type DesaVoicePreview = {
 async function fetchVoicePreviewForDesa(desaId: string): Promise<DesaVoicePreview> {
   if (!prisma) return { total: 0, preview: [] };
 
-  try {
-    const timer = perfStart();
-    const [total, records] = await Promise.all([
-      prisma.voice.count({ where: { desaId } }),
-      prisma.voice.findMany({
-        where: { desaId },
-        orderBy: { createdAt: "desc" },
-        take: 2,
-        select: {
-          id: true,
-          category: true,
-          text: true,
-          isAnon: true,
-          author: { select: { nama: true, name: true, username: true } },
-        },
-      }),
-    ]);
-    publicPerfLogWithRows("public.voice-read", "voicePreview.count+findMany", records.length, timer);
+  // Errors are not caught: the result is cached with the page, and a failed read
+  // must not be stored as "no stories yet".
+  const timer = perfStart();
+  const [total, records] = await Promise.all([
+    prisma.voice.count({ where: { desaId } }),
+    prisma.voice.findMany({
+      where: { desaId },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: {
+        id: true,
+        category: true,
+        text: true,
+        isAnon: true,
+        author: { select: { nama: true, name: true, username: true } },
+      },
+    }),
+  ]);
+  publicPerfLogWithRows("public.voice-read", "voicePreview.count+findMany", records.length, timer);
 
-    return {
-      total,
-      preview: records.map((record) => ({
-        id: record.id,
-        category: record.category,
-        text: record.text,
-        author: authorName(record.author, record.isAnon),
-      })),
-    };
-  } catch (error) {
-    if (isDatabaseConnectivityError(error)) {
-      console.warn("[voice-read] public desa voice preview read degraded due to database connectivity.");
-      return { total: 0, preview: [] };
-    }
-    console.error("[voice-read] public desa voice preview read failed:", error);
-    return { total: 0, preview: [] };
-  }
+  return {
+    total,
+    preview: records.map((record) => ({
+      id: record.id,
+      category: record.category,
+      text: record.text,
+      author: authorName(record.author, record.isAnon),
+    })),
+  };
 }
 
 const getCachedVoicePreviewForDesa = unstable_cache(

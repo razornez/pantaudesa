@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site-url";
 import type { Metadata, Viewport } from "next";
 import { SessionProvider } from "next-auth/react";
 import "./globals.css";
@@ -5,7 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { AuthProvider } from "@/lib/auth-context";
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://pantaudesa.id";
+const BASE_URL = SITE_URL;
 
 export const metadata: Metadata = {
   title: {

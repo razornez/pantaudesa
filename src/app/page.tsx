@@ -9,7 +9,7 @@ import AlertDiniSection from "@/components/home/AlertDiniSection";
 import CitizenJourneySection from "@/components/home/CitizenJourneySection";
 import SurprisingFactsSection from "@/components/home/SurprisingFactsSection";
 import DocumentDeskSection from "@/components/home/DocumentDeskSection";
-import { buildSummaryStats, getDesaListResult } from "@/lib/data/desa-read";
+import { assertCacheableRead, buildSummaryStats, getDesaListResult } from "@/lib/data/desa-read";
 import { perfStart, publicPerfLog, publicPerfLogWithRows } from "@/lib/perf";
 import type { Desa } from "@/lib/types";
 import { SECTION } from "@/lib/copy";
@@ -35,6 +35,7 @@ export default async function HomePage() {
   const routeTimer = perfStart();
   const desaListTimer = perfStart();
   const desaResult = await getDesaListResult();
+  assertCacheableRead(desaResult.state);
   publicPerfLogWithRows("public.home", "getDesaListResult()", desaResult.items.length, desaListTimer);
   const compositionTimer = perfStart();
   const desaItems = desaResult.items;

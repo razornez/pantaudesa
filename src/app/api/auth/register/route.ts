@@ -27,22 +27,23 @@ export async function POST(req: Request) {
     const emailLower = email.toLowerCase().trim();
 
     // ── Check duplicates ───────────────────────────────────────────────────
-    const existing = await db.user.findFirst({
-      where: { OR: [{ email: emailLower }, { username }] },
-      select: { email: true, username: true },
-    });
+    const [existing, usernameOwner] = await Promise.all([
+      db.user.findUnique({ where: { email: emailLower }, select: { id: true, emailVerified: true } }),
+      db.user.findFirst({ where: { username }, select: { id: true } }),
+    ]);
 
-    if (existing?.email === emailLower)
+    if (existing?.emailVerified)
       return NextResponse.json({ field: "email", error: "Email sudah terdaftar.", redirect: "/login" }, { status: 409 });
-    if (existing?.username === username)
+    if (usernameOwner && usernameOwner.id !== existing?.id)
       return NextResponse.json({ field: "username", error: "Username sudah dipakai. Coba yang lain." }, { status: 409 });
 
     const pinHash = await hashPin(pin);
 
-    // Upsert — in case user started registration but didn't finish OTP
+    // An unverified email may register again. Its PIN is not touched here, because this
+    // caller has not proven they own the email; verify-otp saves the PIN with the right code.
     await db.user.upsert({
       where:  { email: emailLower },
-      update: { nama: nama.trim(), username, pinHash, emailVerified: null },
+      update: { nama: nama.trim(), name: nama.trim(), username },
       create: { email: emailLower, nama: nama.trim(), name: nama.trim(), username, pinHash },
     });
 

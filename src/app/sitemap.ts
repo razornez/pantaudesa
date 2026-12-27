@@ -1,11 +1,11 @@
+import { SITE_URL } from "@/lib/site-url";
 import type { MetadataRoute } from "next";
-import { getDesaListResult } from "@/lib/data/desa-read";
+import { assertCacheableRead, getDesaListResult } from "@/lib/data/desa-read";
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://pantaudesa.id";
+const BASE_URL = SITE_URL;
 
-// Regenerate at most once per hour. If the DB is unavailable, getDesaListResult
-// returns an empty list and the sitemap gracefully degrades to static routes
-// only (never throws).
+// Regenerate at most once per hour. If the DB is unavailable the last good sitemap
+// stays; a build without a DB ships the static routes only.
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -20,18 +20,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/badge`, changeFrequency: "monthly", priority: 0.3 },
   ];
 
-  let desaRoutes: MetadataRoute.Sitemap = [];
-  try {
-    const result = await getDesaListResult();
-    desaRoutes = result.items.map((desa) => ({
-      url: `${BASE_URL}/desa/${desa.id}`,
-      lastModified: desa.dataPublishedAt ? new Date(desa.dataPublishedAt) : undefined,
-      changeFrequency: "weekly" as const,
-      priority: 0.6,
-    }));
-  } catch {
-    // DB unavailable — ship the static routes so the sitemap is still valid.
-  }
+  const result = await getDesaListResult();
+  assertCacheableRead(result.state);
+  const desaRoutes: MetadataRoute.Sitemap = result.items.map((desa) => ({
+    url: `${BASE_URL}/desa/${desa.id}`,
+    lastModified: desa.dataPublishedAt ? new Date(desa.dataPublishedAt) : undefined,
+    changeFrequency: "weekly" as const,
+    priority: 0.6,
+  }));
 
   return [...staticRoutes, ...desaRoutes];
 }

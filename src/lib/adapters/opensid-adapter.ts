@@ -1,3 +1,4 @@
+import { isPlausiblePersonName } from "@/lib/village-data/person-name";
 import type { DataAdapter } from "./adapter-base";
 import type { AdapterContext, AdapterDesaResult, AdapterFieldOutput, AdapterRunResult } from "./types";
 
@@ -200,7 +201,7 @@ export class OpenSIDAdapter implements DataAdapter {
       // Strip desa name prefix if Pattern A accidentally captured it (e.g. "Sukaluyu, Dadang Kurniawan").
       const desaPrefix = new RegExp(`^${d.nama.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")},?\\s*`, "i");
       kades = kades.replace(desaPrefix, "").trim();
-      if (kades.split(/\s+/).length >= 2) fields.push({ fieldKey: "kepalaDesa", value: kades });
+      if (kades.split(/\s+/).length >= 2 && isPlausiblePersonName(kades)) fields.push({ fieldKey: "kepalaDesa", value: kades });
     }
 
     const job = pek ? this.parseDominantJob(pek) : null;

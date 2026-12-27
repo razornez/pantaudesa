@@ -4,6 +4,8 @@ import { handleApiError } from "@/lib/api-error";
 import { requireInternalAdminSession } from "@/lib/auth/internal-admin";
 import { writeAuditEvent } from "@/lib/admin-claim/audit";
 import { AUDIT_EVENT } from "@/lib/admin-claim/audit-events";
+import { sendClaimDecisionEmail } from "@/lib/email/admin-claim-email";
+import { createNotification, NOTIF_TYPE } from "@/lib/notifications/create-notification";
 import { addRenewalPeriod } from "@/lib/admin-claim/renewal";
 
 export async function POST(
@@ -171,8 +173,24 @@ export async function POST(
       },
     });
 
+    // Neither call throws: a lost message must not undo the approval.
+    await createNotification({
+      userId: result.claim.userId,
+      desaId: result.claim.desaId,
+      type: NOTIF_TYPE.CLAIM_APPROVED,
+      title: "Klaim Admin Desa disetujui",
+      body: `Kamu sekarang Admin Desa ${result.claim.desa.nama}.`,
+      metadata: { claimId },
+    });
+    const emailResult = await sendClaimDecisionEmail({
+      decision: "APPROVED",
+      toEmail: result.claim.user.email,
+      desaName: result.claim.desa.nama,
+    });
+
     return NextResponse.json({
       ok: true,
+      emailSent: emailResult.ok,
       claimId,
       newClaimStatus: "APPROVED",
       newMemberStatus: "VERIFIED",

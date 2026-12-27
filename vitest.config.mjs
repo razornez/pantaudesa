@@ -10,6 +10,8 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
+    // The first import of the Prisma client alone can take over 5 s on a busy machine.
+    testTimeout: 20_000,
     setupFiles: ["./src/tests/setup.ts"],
     include: ["src/tests/**/*.test.ts"],
     coverage: {

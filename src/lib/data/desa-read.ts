@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { isDatabaseConnectivityError } from "@/lib/db-connectivity";
@@ -784,6 +785,7 @@ function mapDesaListRecord(record: DesaListRecord): DesaListItem {
 }
 
 function logPublicDesaReadError(scope: string, error: unknown) {
+  Sentry.captureException(error, { extra: { scope } });
   if (isDatabaseConnectivityError(error)) {
     console.warn(`[desa-read] ${scope} degraded due to database connectivity.`);
     return;
@@ -878,6 +880,7 @@ function mapDesaRecord(record: DesaRecord): DesaListItem {
     totalAnggaran,
     terealisasi,
     persentaseSerapan: percent,
+    websiteUrl: record.websiteUrl,
     status,
     tahun,
     penduduk: record.jumlahPenduduk ?? 0,
@@ -1245,7 +1248,7 @@ export function invalidateDesaListCache() {
 
 const getCachedDesaDetailItem = unstable_cache(
   fetchDesaDetailItem,
-  ["pantau-desa-public-detail-v4"],
+  ["pantau-desa-public-detail-v5"],
   { revalidate: 300, tags: ["desa-public"] },
 );
 
@@ -1306,11 +1309,18 @@ export async function getDesaListWithFallback(): Promise<DesaListItem[]> {
 export async function getDesaByIdOrSlugWithFallback(
   idOrSlug: string,
 ): Promise<DesaListItem | null> {
-  try {
-    return await getCachedDesaDetailItem(idOrSlug);
-  } catch (error) {
-    logPublicDesaReadError("public desa detail read", error);
-    return null;
+  // null means "no such desa" and becomes a 404. A failed read must throw instead,
+  // otherwise an outage tells visitors and search engines that the desa is gone.
+  return getCachedDesaDetailItem(idOrSlug);
+}
+
+/**
+ * For pages that are cached (ISR). Throwing makes Next.js keep the last good page
+ * instead of storing an empty one. The build may continue without a database.
+ */
+export function assertCacheableRead(state: DesaReadState): void {
+  if (state === "unavailable" && process.env.NEXT_PHASE !== "phase-production-build") {
+    throw new Error("Desa data is unavailable; keeping the last cached page.");
   }
 }
 

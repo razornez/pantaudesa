@@ -192,7 +192,7 @@ export async function sendRenewalReminderEmail({
   }
   const from = process.env.RESEND_FROM!;
   const baseUrl = (process.env.AUTH_URL ?? "").replace(/\/$/, "");
-  const profileUrl = `${baseUrl}/profil/saya`;
+  const contactUrl = `${baseUrl}/hubungi-admin`;
 
   try {
     const result = await resend.emails.send({
@@ -204,10 +204,10 @@ export async function sendRenewalReminderEmail({
           <h2 style="color:#3730a3;">Perpanjangan Verifikasi Admin Desa</h2>
           <p>Verifikasi Admin Desa <strong>${desaName}</strong> akan habis dalam <strong>${daysRemaining} hari</strong>.</p>
           <p>Tanggal jatuh tempo: <strong>${renewalDueAt.toLocaleDateString("id-ID", { dateStyle: "long" })}</strong></p>
-          <p>Lakukan perpanjangan melalui website token sebelum tanggal tersebut. Sukses verifikasi token tetap perlu review internal sebelum status VERIFIED kamu diperpanjang.</p>
-          <a href="${profileUrl}"
+          <p>Hubungi admin PantauDesa sebelum tanggal tersebut agar perpanjanganmu bisa ditinjau.</p>
+          <a href="${contactUrl}"
              style="display:inline-block;background:#4f46e5;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;margin:16px 0;">
-            Buka Profil Admin Desa
+            Hubungi Admin PantauDesa
           </a>
           <p style="color:#64748b;font-size:13px;">
             Jika perpanjangan tidak dilakukan, akses Admin Desa kamu akan dicabut otomatis dan kamu harus mengajukan klaim baru.
@@ -310,5 +310,53 @@ export async function sendContactAdminEmail({
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, error: msg, code: "RESEND_SEND_FAILED" };
+  }
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/** Tells the claimant what was decided. Reviewer text is escaped. */
+export async function sendClaimDecisionEmail(input: {
+  toEmail: string;
+  desaName: string;
+} & (
+  | { decision: "APPROVED" }
+  | { decision: "REJECTED"; reason: string; instructions: string; reapplyAllowedAt: Date }
+)): Promise<AdminClaimEmailResult> {
+  if (!isResendConfigured()) {
+    return { ok: false, error: "Resend env missing", code: "RESEND_ENV_MISSING" };
+  }
+  const approved = input.decision === "APPROVED";
+  const desaName = escapeHtml(input.desaName);
+  const details = input.decision === "APPROVED"
+    ? "<p>Kamu sekarang bisa mengelola data desa ini lewat halaman Admin Desa.</p>"
+    : `<p><strong>Alasan:</strong> ${escapeHtml(input.reason)}</p>
+       <p><strong>Yang perlu diperbaiki:</strong> ${escapeHtml(input.instructions)}</p>
+       <p>Kamu bisa mengajukan lagi mulai <strong>${input.reapplyAllowedAt.toLocaleDateString("id-ID", { dateStyle: "long", timeZone: "Asia/Jakarta" })}</strong>.</p>`;
+
+  try {
+    const result = await resend.emails.send({
+      from: process.env.RESEND_FROM!,
+      to: input.toEmail,
+      subject: `Klaim Admin Desa ${approved ? "disetujui" : "belum disetujui"}: ${input.desaName}`,
+      html: `
+        <div style="font-family:sans-serif;max-width:480px;margin:0 auto;">
+          <h2 style="color:#3730a3;">Klaim ${approved ? "Disetujui" : "Belum Disetujui"}</h2>
+          <p>Klaim kamu sebagai Admin Desa <strong>${desaName}</strong> ${approved ? "sudah disetujui" : "belum bisa kami setujui"}.</p>
+          ${details}
+          <a href="${getBaseUrl()}/profil/${approved ? "admin-desa" : "klaim-admin-desa"}"
+             style="display:inline-block;background:#4f46e5;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;margin:16px 0;">
+            ${approved ? "Buka Halaman Admin Desa" : "Lihat Klaim Saya"}
+          </a>
+          <p style="color:#94a3b8;font-size:12px;">PantauDesa — transparansi anggaran desa</p>
+        </div>
+      `,
+    });
+    if (result.error) return { ok: false, error: result.error.message, code: "RESEND_SEND_FAILED" };
+    return { ok: true, messageId: result.data?.id ?? "sent" };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err), code: "RESEND_SEND_FAILED" };
   }
 }

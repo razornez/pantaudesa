@@ -46,7 +46,7 @@ export default async function AdminDesaSuaraPage() {
           status: true,
           createdAt: true,
           resolvedAt: true,
-          author: { select: { nama: true, username: true, email: true } },
+          author: { select: { nama: true, username: true } },
           _count: { select: { replies: true, votes: true, helpfuls: true } },
         },
       })
@@ -89,7 +89,7 @@ export default async function AdminDesaSuaraPage() {
       ) : (
         <ul className="space-y-3">
           {voices.map((v) => {
-            const author = v.isAnon ? COPY.authorAnonymous : (v.author?.nama ?? v.author?.username ?? v.author?.email ?? COPY.authorAnonymous);
+            const author = v.isAnon ? COPY.authorAnonymous : (v.author?.nama ?? v.author?.username ?? "Warga");
             return (
               <li key={v.id} className="lux-card t-spring lift hover:shadow-lux-hover p-4 sm:p-5 space-y-3">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

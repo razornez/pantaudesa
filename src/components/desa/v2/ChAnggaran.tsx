@@ -1,132 +1,61 @@
-import { Wallet, CheckCircle2, Clock, TrendingUp } from "lucide-react";
 import type { Desa } from "@/lib/types";
-import { PENDAPATAN } from "@/lib/copy";
-import ChapterPanel, { type SourceNote } from "./ChapterPanel";
+import { formatRupiahFull, formatRupiahReadable } from "@/lib/utils";
+import DetailSection, { FactList, SoftBar } from "./DetailSection";
 
-export default function ChAnggaran({ desa, chapterNo, sourceNote }: { desa: Desa; chapterNo: string; sourceNote?: SourceNote }) {
-  const selisih = Math.max(0, desa.totalAnggaran - desa.terealisasi);
-  const noData = !desa.totalAnggaran || desa.totalAnggaran === 0;
-
-  const stats = [
-    { chip: "ichip-brand", icon: Wallet, label: "Total anggaran", target: desa.totalAnggaran, valueClass: "text-ink-1" },
-    { chip: "ichip-good", icon: CheckCircle2, label: "Terealisasi", target: desa.terealisasi, valueClass: "text-good-900" },
-    { chip: "ichip-watch", icon: Clock, label: "Belum terserap", target: selisih, valueClass: "text-watch-900" },
-  ];
-
-  const sources = desa.pendapatan
-    ? ([
-        { key: "danaDesa", amount: desa.pendapatan.danaDesa, from: "#1E1B4B", to: "#4F46E5" },
-        { key: "add", amount: desa.pendapatan.add, from: "#4F46E5", to: "#6366F1" },
-        { key: "pades", amount: desa.pendapatan.pades, from: "#047857", to: "#10B981" },
-        { key: "bantuanKeuangan", amount: desa.pendapatan.bantuanKeuangan, from: "#B45309", to: "#F59E0B" },
-      ] as const)
-    : [];
+/**
+ * `danaDesa` is the central-government allocation. It is not the APBDes total, and
+ * spending is shown only when it was published: no data must not read as "Rp 0 spent".
+ */
+export default function ChAnggaran({
+  id,
+  desa,
+  danaDesa,
+  realisasi,
+}: {
+  id: string;
+  desa: Desa;
+  danaDesa: number | null;
+  realisasi: number | null;
+}) {
+  const total = desa.totalAnggaran;
+  if (!danaDesa && total <= 0) return null;
+  const persen = realisasi !== null && total > 0 ? Math.round((realisasi / total) * 100) : null;
 
   return (
-    <ChapterPanel
-      id={`ch-${chapterNo}`}
-      chapterNo={chapterNo}
-      ribbonLabel="ANGGARAN"
-      ribbonDot="var(--color-brand-600)"
-      stripGradient="linear-gradient(90deg,#4F46E5,#7C3AED)"
-      blobStyle={{ width: 340, height: 340, top: -130, right: -90, background: "var(--color-brand-500)" }}
-      tagText="UANG DESA"
-      tagClass="ch-tag-blue"
-      sourceNote={sourceNote}
-      headline={
-        <>
-          Tahun ini {desa.nama} menerima{" "}
-          <span className="underline-sweep num">
-            <span data-counter data-target={desa.totalAnggaran} data-format="rupiah">
-              Rp 0
-            </span>
-          </span>{" "}
-          untuk dikelola sendiri.
-        </>
-      }
-    >
-      <div className="grid grid-cols-2 gap-3 reveal reveal-4 lg:grid-cols-4">
-        {stats.map((s) => {
-          const Icon = s.icon;
-          return (
-            <div key={s.label} className="tile tile-brand hover-lift">
-              <div className={`ichip ${s.chip} mb-3`}>
-                <Icon size={16} aria-hidden />
-              </div>
-              <p
-                className={`num display text-[22px] font-semibold leading-none ${s.valueClass}`}
-                data-counter
-                data-target={s.target}
-                data-format="rupiah"
-              >
-                Rp 0
-              </p>
-              <p className="mt-1.5 text-[11.5px] text-ink-3">{s.label}</p>
-              {noData ? <p className="mt-0.5 text-[10px] text-ink-4">belum tersedia</p> : null}
-            </div>
-          );
-        })}
-        <div className="tile tile-good hover-lift">
-          <div className="ichip ichip-good mb-3">
-            <TrendingUp size={16} aria-hidden />
-          </div>
-          <p
-            className="num display text-[22px] font-semibold leading-none text-good-900"
-            data-counter
-            data-target={desa.persentaseSerapan}
-            data-suffix="%"
-          >
-            0%
-          </p>
-          <p className="mt-1.5 text-[11.5px] text-ink-3">Serapan anggaran</p>
-        </div>
-      </div>
-
-      {sources.length > 0 ? (
-        <div className="mt-3 rounded-2xl bg-surface p-5 reveal reveal-5 ring-hair sm:p-6">
-          <div className="mb-5 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-[12.5px] font-medium text-ink-1">Dari mana uang desa ini berasal?</p>
-              <p className="mt-0.5 text-[11px] text-ink-3">4 sumber pendapatan utama</p>
-            </div>
-            {noData ? <span className="text-[10px] text-ink-4">belum tersedia</span> : null}
-          </div>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {sources.map((src) => {
-              const info = PENDAPATAN[src.key];
-              const pct = desa.totalAnggaran > 0 ? Math.round((src.amount / desa.totalAnggaran) * 100) : 0;
-              return (
-                <div key={src.key}>
-                  <div className="mb-1.5 flex items-baseline justify-between gap-1">
-                    <p className="truncate text-[11px] font-medium text-ink-2">{info.label}</p>
-                    <p className="num text-[11px] text-ink-3">{pct}%</p>
-                  </div>
-                  <p
-                    className="num mb-2 text-[15px] font-semibold text-ink-1"
-                    data-counter
-                    data-target={src.amount}
-                    data-format="rupiah"
-                  >
-                    Rp 0
-                  </p>
-                  <div className="h-[4px] overflow-hidden rounded-full bg-black/[.06]">
-                    <div
-                      className="bar-anim shimmer-fill h-full rounded-full"
-                      style={
-                        {
-                          "--w": `${pct}%`,
-                          "--c-from": src.from,
-                          "--c-to": src.to,
-                        } as React.CSSProperties
-                      }
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+    <DetailSection id={id} title="Anggaran">
+      {danaDesa ? (
+        <div>
+          <p className="text-sm text-ink-3">Dana Desa {desa.tahun} dari pemerintah pusat</p>
+          <p className="num mt-0.5 text-2xl font-semibold text-ink-1">{formatRupiahReadable(danaDesa)}</p>
+          <p className="num mt-0.5 text-xs text-ink-3">{formatRupiahFull(danaDesa)}</p>
+          {desa.penduduk > 0 ? (
+            <p className="mt-2 text-sm leading-relaxed text-ink-2">
+              Kira-kira {formatRupiahFull(Math.round(danaDesa / desa.penduduk))} per warga.
+            </p>
+          ) : null}
         </div>
       ) : null}
-    </ChapterPanel>
+
+      {total > 0 ? (
+        <div className={danaDesa ? "mt-4" : undefined}>
+          <FactList
+            rows={[
+              { label: "Total anggaran desa (APBDes)", value: formatRupiahReadable(total) },
+              { label: "Sudah dipakai", value: realisasi === null ? null : formatRupiahReadable(realisasi) },
+            ]}
+          />
+          {persen !== null ? (
+            <div className="mt-4">
+              <p className="mb-1.5 text-sm text-ink-2">{persen}% anggaran sudah dipakai</p>
+              <SoftBar percent={persen} tone="good" />
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <p className="mt-4 rounded-2xl bg-warn-50 px-4 py-3 text-sm leading-relaxed text-warn-900">
+          Total anggaran desa dan pemakaiannya belum diterbitkan, jadi belum bisa dinilai di sini.
+        </p>
+      )}
+    </DetailSection>
   );
 }

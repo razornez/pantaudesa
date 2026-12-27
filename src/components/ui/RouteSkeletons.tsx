@@ -1,5 +1,5 @@
 function SkeletonBlock({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded-xl bg-slate-100 ${className}`} />;
+  return <div className={`skeleton rounded-xl ${className}`} />;
 }
 
 export function DesaListSkeleton() {
@@ -40,35 +40,34 @@ export function DesaListSkeleton() {
 
 export function DesaDetailSkeleton() {
   return (
-    <div className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-5xl space-y-4 px-4 py-5 sm:space-y-5 sm:px-6" role="status">
+      <div className="loading-bar" aria-hidden />
       <div className="flex items-center justify-between">
-        <SkeletonBlock className="h-5 w-40" />
-        <SkeletonBlock className="h-9 w-28" />
+        <p className="text-sm text-slate-500">Memuat data desa…</p>
+        <SkeletonBlock className="h-10 w-28" />
       </div>
-      <div className="overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
-        <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="space-y-4 p-6 sm:p-7">
-            <SkeletonBlock className="h-6 w-44 rounded-full" />
-            <SkeletonBlock className="h-9 w-64" />
-            <SkeletonBlock className="h-4 w-72" />
-            <SkeletonBlock className="h-16 w-full" />
-            <SkeletonBlock className="h-11 w-36" />
-          </div>
-          <div className="space-y-3 border-t border-slate-100 bg-slate-50 p-5 sm:p-6 lg:border-l lg:border-t-0">
-            <SkeletonBlock className="h-5 w-44" />
-            {Array.from({ length: 3 }).map((_, index) => (
-              <SkeletonBlock key={index} className="h-24 w-full" />
+      <div className="lux-card grid overflow-hidden lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-4 p-4 sm:p-7">
+          <SkeletonBlock className="h-9 w-3/4" />
+          <SkeletonBlock className="h-4 w-1/2" />
+          <SkeletonBlock className="h-7 w-44 rounded-full" />
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <SkeletonBlock key={index} className="h-[4.5rem] rounded-2xl" />
             ))}
           </div>
         </div>
+        <SkeletonBlock className="h-48 rounded-none lg:h-full" />
       </div>
-      <SkeletonBlock className="h-16 w-full" />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <SkeletonBlock key={index} className="h-28" />
-        ))}
-      </div>
-      <SkeletonBlock className="h-52 w-full" />
+      <SkeletonBlock className="h-11 w-full rounded-full" />
+      {Array.from({ length: 2 }).map((_, index) => (
+        <div key={index} className="lux-card space-y-3 p-4 sm:p-6">
+          <SkeletonBlock className="h-6 w-40" />
+          <SkeletonBlock className="h-4 w-full" />
+          <SkeletonBlock className="h-4 w-5/6" />
+          <SkeletonBlock className="h-4 w-2/3" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -77,13 +76,13 @@ export function SuaraWargaSkeleton() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="rounded-3xl bg-indigo-50 p-6 sm:p-8">
-        <SkeletonBlock className="h-6 w-40 bg-indigo-100" />
-        <SkeletonBlock className="mt-4 h-9 w-56 bg-indigo-100" />
-        <SkeletonBlock className="mt-3 h-16 w-full bg-indigo-100" />
+        <SkeletonBlock className="h-6 w-40" />
+        <SkeletonBlock className="mt-4 h-9 w-56" />
+        <SkeletonBlock className="mt-3 h-16 w-full" />
         <div className="mt-5 flex gap-4">
-          <SkeletonBlock className="h-10 w-20 bg-indigo-100" />
-          <SkeletonBlock className="h-10 w-20 bg-indigo-100" />
-          <SkeletonBlock className="h-10 w-24 bg-indigo-100" />
+          <SkeletonBlock className="h-10 w-20" />
+          <SkeletonBlock className="h-10 w-20" />
+          <SkeletonBlock className="h-10 w-24" />
         </div>
       </div>
       <SkeletonBlock className="h-24 w-full" />
